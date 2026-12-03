@@ -4,8 +4,6 @@ Bitcoin in your Mac menu bar — block height, fee rate, mempool backlog, diffic
 adjustment, halving countdown and price. Menu bar only: no window, no Dock icon,
 no account, no backend of ours.
 
-![menu bar](docs/bar.png)
-
 ## What it shows
 
 ```
