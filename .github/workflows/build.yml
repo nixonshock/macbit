@@ -1,0 +1,75 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          swift --version
+          xcodebuild -version
+
+      - name: Build (release)
+        run: swift build -c release
+
+      - name: Assemble MacBit.app
+        run: |
+          set -euo pipefail
+          BIN_DIR="$(swift build -c release --show-bin-path)"
+          APP="build/MacBit.app"
+          rm -rf "$APP"
+          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+          cp "$BIN_DIR/MacBit" "$APP/Contents/MacOS/MacBit"
+          cp Support/Info.plist "$APP/Contents/Info.plist"
+          printf 'APPL????' > "$APP/Contents/PkgInfo"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            plutil -replace CFBundleShortVersionString -string "${GITHUB_REF_NAME#v}" "$APP/Contents/Info.plist"
+            plutil -replace CFBundleVersion -string "$GITHUB_RUN_NUMBER" "$APP/Contents/Info.plist"
+          fi
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --verbose=2 "$APP"
+          ditto -c -k --keepParent "$APP" MacBit.zip
+          ls -lh MacBit.zip
+
+      - name: Assemble MacBit.dmg
+        run: |
+          set -euo pipefail
+          STAGE="build/dmg"
+          rm -rf "$STAGE"; mkdir -p "$STAGE"
+          cp -R build/MacBit.app "$STAGE/"
+          ln -s /Applications "$STAGE/Applications"
+          hdiutil create -volname "MacBit" -srcfolder "$STAGE" -ov -format UDZO MacBit.dmg
+          ls -lh MacBit.dmg
+
+      - name: Upload app bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: MacBit-${{ github.sha }}
+          path: |
+            MacBit.zip
+            MacBit.dmg
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Attach to release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            MacBit.zip
+            MacBit.dmg
+          generate_release_notes: true

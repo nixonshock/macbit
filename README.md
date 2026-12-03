@@ -1,0 +1,70 @@
+# MacBit
+
+Bitcoin in your Mac menu bar — block height, fee rate, mempool backlog, difficulty
+adjustment, halving countdown and price. Menu bar only: no window, no Dock icon,
+no account, no backend of ours.
+
+![menu bar](docs/bar.png)
+
+## What it shows
+
+```
+842,193  ·  12 sat/vB  ·  $96,421  ·  H 587d
+```
+
+Every segment is optional. Click the item to open the panel, then the sliders
+button to pick what the bar shows:
+
+```
+Block height             842,193
+Fee rate (sat/vB)        fastest / 30 min / 1 hour / economy
+Price                    your currency, or sats per unit of fiat
+24h change               ▲2.4% / ▼1.1%
+Halving countdown        587 days  (blocks left + block height + estimated month)
+Difficulty adjustment    +2.14% in 1,204 blocks
+Mempool backlog          4,231 tx
+```
+
+Also in the panel: refresh interval (15s – 5 min), currency (USD EUR GBP JPY MYR
+SGD AUD CAD CHF), and the "price in sats" switch for the maxi view
+(`1,037 sat/$` instead of `$96,421`).
+
+## Install
+
+Download `MacBit.zip` from the latest release, unzip, drag **MacBit.app** into
+/Applications.
+
+The build is ad-hoc signed, so the first launch is blocked by Gatekeeper. Clear
+the quarantine flag once:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/MacBit.app
+```
+
+GUI route: try to open it once, dismiss the dialog, then System Settings →
+Privacy & Security → **Open Anyway**.
+
+## Build from source
+
+Needs only the Command Line Tools (`xcode-select --install`) — no Xcode project.
+
+```bash
+./install.sh              # build + install to /Applications + launch
+./install.sh --no-install # build into ./build only
+```
+
+CI builds every push on `macos-latest` and attaches the zip to a Release on a
+`v*` tag.
+
+## Data
+
+- Network data: [mempool.space](https://mempool.space) — blocks, fees, mempool, difficulty
+- Price: CoinGecko, with mempool.space prices as fallback
+
+No API keys, no wallet, no keys, nothing about you leaves the Mac.
+
+## Roadmap
+
+- watch-only address / xpub monitoring with native notifications
+- notch panel
+- node (bitcoind RPC) as an alternative data source

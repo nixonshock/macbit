@@ -1,0 +1,318 @@
+import SwiftUI
+import AppKit
+
+final class PanelUI: ObservableObject {
+    @Published var showSettings = false
+}
+
+struct PanelView: View {
+    @ObservedObject var store: StatsStore
+    @StateObject private var ui = PanelUI()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header
+            Divider()
+            if ui.showSettings {
+                SettingsContent(store: store, ui: ui)
+            } else {
+                StatsContent(store: store)
+            }
+            Divider()
+            footer
+        }
+        .frame(width: 340)
+        .onAppear { store.refreshIfStale() }
+    }
+
+    private var header: some View {
+        HStack(spacing: 8) {
+            Text("Bitcoin").font(.system(size: 13, weight: .semibold))
+            Spacer(minLength: 8)
+            if store.isLoading {
+                ProgressView().controlSize(.mini).scaleEffect(0.7)
+            }
+            Button(action: { ui.showSettings.toggle() }) {
+                Image(systemName: ui.showSettings ? "chevron.left" : "slider.horizontal.3")
+                    .font(.system(size: 12))
+                    .frame(width: 18, height: 18)
+            }
+            .buttonStyle(.plain)
+            .help(ui.showSettings ? "Back to stats" : "Choose what the menu bar shows")
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 10)
+        .padding(.bottom, 8)
+    }
+
+    private var footer: some View {
+        HStack(spacing: 10) {
+            if let updated = store.lastUpdated {
+                Text("Updated " + Fmt.ago(updated))
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("Updating\u{2026}")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+            Button("Refresh") { store.refresh() }
+                .buttonStyle(.plain)
+                .font(.system(size: 11))
+            Button("Quit") { NSApplication.shared.terminate(nil) }
+                .buttonStyle(.plain)
+                .font(.system(size: 11))
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+    }
+}
+
+// MARK: - Stats
+
+struct StatRow: View {
+    let label: String
+    let value: String
+    let caption: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(label)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 8)
+                Text(value)
+                    .font(.system(size: 13, weight: .medium))
+                    .monospacedDigit()
+            }
+            if let caption = caption, !caption.isEmpty {
+                Text(caption)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.tertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
+struct StatsContent: View {
+    @ObservedObject var store: StatsStore
+    @AppStorage(Prefs.satsMode) private var satsMode: Bool = false
+    @AppStorage(Prefs.feeTier) private var feeTier: String = "fastest"
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            StatRow(label: "Block", value: blockValue, caption: blockCaption)
+            StatRow(label: "Fees", value: feeValue, caption: feeCaption)
+            StatRow(label: "Mempool", value: mempoolValue, caption: mempoolCaption)
+            StatRow(label: "Difficulty", value: difficultyValue, caption: difficultyCaption)
+            StatRow(label: "Halving", value: halvingValue, caption: halvingCaption)
+            StatRow(label: "Price", value: priceValue, caption: priceCaption)
+
+            if let error = store.lastError {
+                Text(error)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+    }
+
+    private var blockValue: String {
+        guard let block = store.block else { return "\u{2014}" }
+        return Fmt.grouped(block.height)
+    }
+
+    private var blockCaption: String? {
+        guard let block = store.block else { return nil }
+        return "\(block.tx_count) tx \u{00B7} mined " + Fmt.ago(block.minedAt)
+    }
+
+    private var feeValue: String {
+        guard let fees = store.fees else { return "\u{2014}" }
+        return "\(Bitcoin.tier(fees, feeTier)) sat/vB"
+    }
+
+    private var feeCaption: String? {
+        guard let fees = store.fees else { return nil }
+        return "fastest \(fees.fastestFee) \u{00B7} 30m \(fees.halfHourFee) \u{00B7} 1h \(fees.hourFee) \u{00B7} econ \(fees.economyFee)"
+    }
+
+    private var mempoolValue: String {
+        guard let mempool = store.mempool else { return "\u{2014}" }
+        return Fmt.grouped(mempool.count) + " tx"
+    }
+
+    private var mempoolCaption: String? {
+        guard let mempool = store.mempool else { return nil }
+        return String(format: "%.1f MvB backlog", mempool.vsize / 1_000_000)
+    }
+
+    private var difficultyValue: String {
+        guard let difficulty = store.difficulty else { return "\u{2014}" }
+        return Fmt.signedPercent(difficulty.difficultyChange)
+    }
+
+    private var difficultyCaption: String? {
+        guard let difficulty = store.difficulty else { return nil }
+        let days = Fmt.daysFromBlocks(difficulty.remainingBlocks)
+        return "in \(Fmt.grouped(difficulty.remainingBlocks)) blocks (~\(days)d, \(Int(difficulty.progressPercent))% done)"
+    }
+
+    private var halvingValue: String {
+        guard let block = store.block else { return "\u{2014}" }
+        let halving = Bitcoin.halving(next: block.height)
+        return "\(halving.daysLeft) days"
+    }
+
+    private var halvingCaption: String? {
+        guard let block = store.block else { return nil }
+        let halving = Bitcoin.halving(next: block.height)
+        return "\(Fmt.grouped(halving.blocksLeft)) blocks left \u{00B7} block \(Fmt.grouped(halving.blockHeight)) \u{00B7} ~" + Fmt.monthYear(halving.estimatedDate)
+    }
+
+    private var priceValue: String {
+        guard let price = store.price else { return "\u{2014}" }
+        if satsMode {
+            return Fmt.satsPerFiat(price.fiatPerBtc, currency: price.currency)
+        }
+        return Fmt.fiatValue(price.fiatPerBtc, currency: price.currency)
+    }
+
+    private var priceCaption: String? {
+        guard let price = store.price else { return nil }
+        var pieces: [String] = []
+        if satsMode {
+            pieces.append(Fmt.fiatValue(price.fiatPerBtc, currency: price.currency) + "/BTC")
+        }
+        if let change = price.change24h {
+            pieces.append("24h " + Fmt.signedPercent(change))
+        }
+        pieces.append(price.source)
+        return pieces.joined(separator: " \u{00B7} ")
+    }
+}
+
+// MARK: - Settings
+
+struct SettingsContent: View {
+    @ObservedObject var store: StatsStore
+    @ObservedObject var ui: PanelUI
+
+    @AppStorage(Prefs.showHeight) private var showHeight: Bool = true
+    @AppStorage(Prefs.showFee) private var showFee: Bool = true
+    @AppStorage(Prefs.showPrice) private var showPrice: Bool = true
+    @AppStorage(Prefs.showChange) private var showChange: Bool = false
+    @AppStorage(Prefs.showHalving) private var showHalving: Bool = true
+    @AppStorage(Prefs.showDifficulty) private var showDifficulty: Bool = false
+    @AppStorage(Prefs.showMempool) private var showMempool: Bool = false
+    @AppStorage(Prefs.feeTier) private var feeTier: String = "fastest"
+    @AppStorage(Prefs.currency) private var currency: String = "USD"
+    @AppStorage(Prefs.satsMode) private var satsMode: Bool = false
+    @AppStorage(Prefs.refreshSeconds) private var refreshSeconds: Int = 60
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            preview
+
+            Text("SHOW IN MENU BAR")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.secondary)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Toggle("Block height", isOn: $showHeight)
+                Toggle("Fee rate (sat/vB)", isOn: $showFee)
+                Toggle("Price", isOn: $showPrice)
+                Toggle("24h change", isOn: $showChange)
+                Toggle("Halving countdown", isOn: $showHalving)
+                Toggle("Difficulty adjustment", isOn: $showDifficulty)
+                Toggle("Mempool backlog", isOn: $showMempool)
+            }
+            .toggleStyle(.checkbox)
+            .font(.system(size: 12))
+
+            Divider()
+
+            settingRow("Fee tier") {
+                Picker("", selection: $feeTier) {
+                    Text("Fastest").tag("fastest")
+                    Text("30 min").tag("halfHour")
+                    Text("1 hour").tag("hour")
+                    Text("Economy").tag("economy")
+                }
+                .labelsHidden()
+                .frame(width: 120)
+            }
+
+            settingRow("Currency") {
+                Picker("", selection: $currency) {
+                    ForEach(Currencies.codes, id: \.self) { code in
+                        Text(code).tag(code)
+                    }
+                }
+                .labelsHidden()
+                .frame(width: 120)
+            }
+
+            settingRow("Refresh") {
+                Picker("", selection: $refreshSeconds) {
+                    Text("15s").tag(15)
+                    Text("30s").tag(30)
+                    Text("1 min").tag(60)
+                    Text("2 min").tag(120)
+                    Text("5 min").tag(300)
+                }
+                .labelsHidden()
+                .frame(width: 120)
+            }
+
+            Toggle("Price shown in sats per \(currency)", isOn: $satsMode)
+                .toggleStyle(.checkbox)
+                .font(.system(size: 12))
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+    }
+
+    private var preview: some View {
+        var prefs = LabelPrefs()
+        prefs.showHeight = showHeight
+        prefs.showFee = showFee
+        prefs.showPrice = showPrice
+        prefs.showChange = showChange
+        prefs.showHalving = showHalving
+        prefs.showDifficulty = showDifficulty
+        prefs.showMempool = showMempool
+        prefs.feeTier = feeTier
+        prefs.currency = currency
+        prefs.satsMode = satsMode
+
+        return VStack(alignment: .leading, spacing: 4) {
+            Text("MENU BAR NOW")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.secondary)
+            Text(LabelBuilder.text(store: store, prefs: prefs))
+                .font(.system(size: 12))
+                .monospacedDigit()
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .background(Color(nsColor: .textBackgroundColor))
+                .cornerRadius(6)
+        }
+    }
+
+    private func settingRow<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
+        HStack(spacing: 8) {
+            Text(label).font(.system(size: 12))
+            Spacer(minLength: 8)
+            content()
+        }
+    }
+}

@@ -1,0 +1,101 @@
+import Foundation
+
+enum APIError: Error {
+    case badURL
+    case badStatus(Int)
+    case badPayload
+}
+
+/// No API keys, no backend of ours: mempool.space for network data, CoinGecko for
+/// price (with mempool.space prices as a fallback when CoinGecko rate-limits).
+enum API {
+    private static let session: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 12
+        config.timeoutIntervalForResource = 20
+        config.httpAdditionalHeaders = ["User-Agent": "MacBit/0.1 (macOS)"]
+        return URLSession(configuration: config)
+    }()
+
+    private static func data(_ urlString: String) async throws -> Data {
+        guard let url = URL(string: urlString) else { throw APIError.badURL }
+        let (data, response) = try await session.data(from: url)
+        if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+            throw APIError.badStatus(http.statusCode)
+        }
+        return data
+    }
+
+    private static func decode<T: Decodable>(_ urlString: String, as type: T.Type) async throws -> T {
+        let raw = try await data(urlString)
+        return try JSONDecoder().decode(T.self, from: raw)
+    }
+
+    static func recentBlock() async throws -> BlockSummary {
+        let blocks = try await decode("https://mempool.space/api/blocks", as: [BlockSummary].self)
+        guard let tip = blocks.first else { throw APIError.badPayload }
+        return tip
+    }
+
+    static func recommendedFees() async throws -> FeeEstimates {
+        try await decode("https://mempool.space/api/v1/fees/recommended", as: FeeEstimates.self)
+    }
+
+    static func mempool() async throws -> MempoolStats {
+        try await decode("https://mempool.space/api/mempool", as: MempoolStats.self)
+    }
+
+    static func difficultyAdjustment() async throws -> DifficultyAdjustment {
+        try await decode("https://mempool.space/api/v1/difficulty-adjustment", as: DifficultyAdjustment.self)
+    }
+
+    // MARK: - Price
+
+    private struct CoinGeckoQuote: Decodable {
+        let bitcoin: [String: Double]
+    }
+
+    private struct MempoolPrices: Decodable {
+        let USD: Double?
+        let EUR: Double?
+        let GBP: Double?
+        let JPY: Double?
+        let CAD: Double?
+        let CHF: Double?
+        let AUD: Double?
+
+        func value(for code: String) -> Double? {
+            switch code {
+            case "USD": return USD
+            case "EUR": return EUR
+            case "GBP": return GBP
+            case "JPY": return JPY
+            case "CAD": return CAD
+            case "CHF": return CHF
+            case "AUD": return AUD
+            default: return nil
+            }
+        }
+    }
+
+    static func price(currency: String) async throws -> PriceSnapshot {
+        let lower = currency.lowercased()
+        let list = Currencies.codes.map { $0.lowercased() }.joined(separator: ",")
+        let url = "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=\(list)&include_24hr_change=true"
+
+        if let quote = try? await decode(url, as: CoinGeckoQuote.self),
+           let value = quote.bitcoin[lower], value > 0 {
+            return PriceSnapshot(
+                fiatPerBtc: value,
+                change24h: quote.bitcoin[lower + "_24h_change"],
+                currency: currency,
+                source: "CoinGecko"
+            )
+        }
+
+        // Fallback: mempool.space price feed. No 24h change, no MYR/SGD.
+        let prices = try await decode("https://mempool.space/api/v1/prices", as: MempoolPrices.self)
+        guard let value = prices.value(for: currency), value > 0 else { throw APIError.badPayload }
+        return PriceSnapshot(fiatPerBtc: value, change24h: nil, currency: currency, source: "mempool.space")
+    }
+}
