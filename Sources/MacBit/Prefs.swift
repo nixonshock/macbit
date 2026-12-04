@@ -33,6 +33,8 @@ enum Prefs {
 
     // Notch news
     static let newsInNotch = "newsInNotch"
+    /// Whether the notch news area was left expanded (all five headlines).
+    static let newsExpanded = "newsExpanded"
 
     static func registerDefaults() {
         UserDefaults.standard.register(defaults: [
@@ -58,7 +60,8 @@ enum Prefs {
             feeDropTarget: 1,
             highFeeAlert: false,
             highFeeThreshold: 50,
-            newsInNotch: true
+            newsInNotch: true,
+            newsExpanded: false
         ])
     }
 }

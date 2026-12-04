@@ -3,7 +3,14 @@ import AppKit
 
 final class NotchUI: ObservableObject {
     @Published var expanded = false
-    @Published var showNewsList = false
+
+    /// Persisted: reopening the notch should look the way it was left, not always
+    /// snap back to the compact one-line feed.
+    @Published var showNewsList: Bool = UserDefaults.standard.bool(forKey: Prefs.newsExpanded) {
+        didSet {
+            UserDefaults.standard.set(showNewsList, forKey: Prefs.newsExpanded)
+        }
+    }
 }
 
 /// The notch content: a compact dark HUD, with the full settings reachable from

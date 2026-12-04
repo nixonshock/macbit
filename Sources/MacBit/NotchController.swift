@@ -164,7 +164,8 @@ final class NotchController {
         guard isShown else { return }
         panel.orderOut(nil)
         isShown = false
+        // Only the settings sheet collapses on hover-out; the news expansion is a
+        // remembered preference, so it is left exactly as the user set it.
         if ui.expanded { ui.expanded = false }
-        if ui.showNewsList { ui.showNewsList = false }
     }
 }
