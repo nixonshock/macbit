@@ -27,6 +27,19 @@ Also in the panel: refresh interval (15s – 5 min), currency (USD EUR GBP JPY M
 SGD AUD CAD CHF), and the "price in sats" switch for the maxi view
 (`1,037 sat/$` instead of `$96,421`).
 
+## Notifications
+
+Two optional alerts, off by default:
+
+```
+New block found         title Block 842,194, body transaction count
+Difficulty adjustment   the actual applied change, from two consecutive blocks
+```
+
+Local notifications only — no push service. Turn one on and the app asks for
+permission; **Send test** next to the toggles proves it works without waiting for
+a block.
+
 ## Display modes
 
 Set under **Show in** in the panel:

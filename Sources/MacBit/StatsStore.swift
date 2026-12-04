@@ -51,6 +51,8 @@ final class StatsStore: ObservableObject {
     private var lastAttempt: Date?
     private var lastFullFetch: Date?
     private var paused = false
+    private var lastHeight: Int?
+    private var lastDifficulty: Double?
 
     init() {
         DispatchQueue.main.async { [weak self] in
@@ -129,7 +131,10 @@ final class StatsStore: ObservableObject {
     }
 
     private func apply(_ snapshot: Snapshot) {
-        if let block = snapshot.block { self.block = block }
+        if let block = snapshot.block {
+            evaluateAlerts(block)
+            self.block = block
+        }
         if let fees = snapshot.fees { self.fees = fees }
         if let mempool = snapshot.mempool { self.mempool = mempool }
         if let difficulty = snapshot.difficulty { self.difficulty = difficulty }
@@ -140,6 +145,39 @@ final class StatsStore: ObservableObject {
             lastUpdated = Date()
         } else {
             lastError = "Couldn't update: " + snapshot.failures.joined(separator: ", ")
+        }
+    }
+
+    /// Notifications are edge-triggered: a block only alerts when the height goes
+    /// up, and a difficulty change only when two consecutive blocks disagree. The
+    /// first block after launch never alerts — there is nothing to compare to, and
+    /// a launch notification would be noise.
+    private func evaluateAlerts(_ block: BlockSummary) {
+        let defaults = UserDefaults.standard
+        let wantsBlock = defaults.bool(forKey: Prefs.notifyNewBlock)
+        let wantsDifficulty = defaults.bool(forKey: Prefs.notifyDifficulty)
+
+        if let previous = lastHeight, block.height > previous, wantsBlock {
+            let count = Fmt.grouped(block.tx_count)
+            Alerts.shared.post(
+                title: "Block \(Fmt.grouped(block.height))",
+                body: "\(count) transactions confirmed."
+            )
+        }
+
+        if let previous = lastDifficulty, previous > 0, let current = block.difficulty {
+            let change = (current / previous - 1) * 100
+            if abs(change) > 0.0001, wantsDifficulty {
+                Alerts.shared.post(
+                    title: "Difficulty \(Fmt.signedPercent(change))",
+                    body: "Retarget applied at block \(Fmt.grouped(block.height))."
+                )
+            }
+        }
+
+        lastHeight = block.height
+        if let difficulty = block.difficulty {
+            lastDifficulty = difficulty
         }
     }
 

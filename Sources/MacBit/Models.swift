@@ -25,6 +25,9 @@ struct BlockSummary: Decodable {
     let height: Int
     let timestamp: Double
     let tx_count: Int
+    /// Changed only by a retarget, which is how a difficulty adjustment is
+    /// detected: two consecutive blocks with different difficulty.
+    let difficulty: Double?
 
     var minedAt: Date { Date(timeIntervalSince1970: timestamp) }
 }

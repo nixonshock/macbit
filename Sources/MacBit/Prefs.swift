@@ -16,6 +16,8 @@ enum Prefs {
     static let refreshSeconds = "refreshSeconds"
     /// "menu" (status item only), "notch" (hover panel only), "both".
     static let displayMode = "displayMode"
+    static let notifyNewBlock = "notifyNewBlock"
+    static let notifyDifficulty = "notifyDifficulty"
 
     static func registerDefaults() {
         UserDefaults.standard.register(defaults: [
@@ -30,7 +32,9 @@ enum Prefs {
             currency: "USD",
             satsMode: false,
             refreshSeconds: 60,
-            displayMode: "menu"
+            displayMode: "menu",
+            notifyNewBlock: false,
+            notifyDifficulty: false
         ])
     }
 }

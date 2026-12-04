@@ -201,6 +201,10 @@ struct StatsContent: View {
 
 struct SettingsContent: View {
     @ObservedObject var store: StatsStore
+    @ObservedObject private var alerts = Alerts.shared
+
+    @AppStorage(Prefs.notifyNewBlock) private var notifyNewBlock: Bool = false
+    @AppStorage(Prefs.notifyDifficulty) private var notifyDifficulty: Bool = false
 
     @AppStorage(Prefs.showHeight) private var showHeight: Bool = true
     @AppStorage(Prefs.showFee) private var showFee: Bool = true
@@ -247,6 +251,30 @@ struct SettingsContent: View {
 
             Divider()
 
+            Text("NOTIFICATIONS")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.secondary)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Toggle("New block found", isOn: $notifyNewBlock)
+                Toggle("Difficulty adjustment", isOn: $notifyDifficulty)
+            }
+            .toggleStyle(.checkbox)
+            .font(.system(size: 12))
+
+            HStack(spacing: 8) {
+                if alerts.denied {
+                    Text("Blocked in System Settings \u{203A} Notifications")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.orange)
+                }
+                Spacer(minLength: 0)
+                Button("Send test") { alerts.test() }
+                    .font(.system(size: 11))
+            }
+
+            Divider()
+
             settingRow("Fee tier") {
                 Picker("", selection: $feeTier) {
                     Text("Fastest").tag("fastest")
@@ -286,6 +314,12 @@ struct SettingsContent: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
+        .onChange(of: notifyNewBlock) { value in
+            if value { alerts.request() }
+        }
+        .onChange(of: notifyDifficulty) { value in
+            if value { alerts.request() }
+        }
     }
 
     private var preview: some View {

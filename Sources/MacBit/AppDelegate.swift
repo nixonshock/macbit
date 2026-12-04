@@ -40,6 +40,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         applyDisplayMode()
         updateTitle()
 
+        if UserDefaults.standard.bool(forKey: Prefs.notifyNewBlock)
+            || UserDefaults.standard.bool(forKey: Prefs.notifyDifficulty) {
+            Alerts.shared.request()
+        }
+
         let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
             self?.updateTitle()
         }
