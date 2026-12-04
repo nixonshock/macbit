@@ -14,7 +14,7 @@ struct PanelView: View {
             header
             Divider()
             if ui.showSettings {
-                SettingsContent(store: store, ui: ui)
+                SettingsContent(store: store)
             } else {
                 StatsContent(store: store)
             }
@@ -201,7 +201,6 @@ struct StatsContent: View {
 
 struct SettingsContent: View {
     @ObservedObject var store: StatsStore
-    @ObservedObject var ui: PanelUI
 
     @AppStorage(Prefs.showHeight) private var showHeight: Bool = true
     @AppStorage(Prefs.showFee) private var showFee: Bool = true

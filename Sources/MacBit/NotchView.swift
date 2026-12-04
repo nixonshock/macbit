@@ -1,0 +1,172 @@
+import SwiftUI
+import AppKit
+
+final class NotchUI: ObservableObject {
+    @Published var expanded = false
+}
+
+/// The notch content: a compact dark HUD, with the full settings reachable from
+/// its gear. It deliberately does not reuse PanelView — that one is sized for a
+/// popover and reads as a window, not as something hanging off the notch.
+struct NotchContainer: View {
+    @ObservedObject var store: StatsStore
+    @ObservedObject var ui: NotchUI
+
+    var body: some View {
+        Group {
+            if ui.expanded {
+                settings
+            } else {
+                NotchStats(store: store, ui: ui)
+            }
+        }
+        .frame(width: 380)
+        .fixedSize(horizontal: false, vertical: true)
+        .background(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(Color.black.opacity(0.96))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    private var settings: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 6) {
+                Button(action: { ui.expanded = false }) {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 11, weight: .semibold))
+                }
+                .buttonStyle(.plain)
+                Text("Settings")
+                    .font(.system(size: 12, weight: .semibold))
+                Spacer()
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 10)
+
+            SettingsContent(store: store)
+        }
+        .padding(.bottom, 10)
+    }
+}
+
+struct NotchStats: View {
+    @ObservedObject var store: StatsStore
+    @ObservedObject var ui: NotchUI
+
+    @AppStorage(Prefs.feeTier) private var feeTier: String = "fastest"
+    @AppStorage(Prefs.satsMode) private var satsMode: Bool = false
+
+    var body: some View {
+        VStack(spacing: 9) {
+            HStack(spacing: 0) {
+                cell("BLOCK", blockValue, wide: true)
+                verticalDivider
+                cell("FEE", feeValue, wide: true)
+                verticalDivider
+                cell("PRICE", priceValue, wide: true)
+            }
+
+            HStack(spacing: 0) {
+                mini("Halving", halvingValue)
+                mini("Mempool", mempoolValue)
+                mini("Difficulty", difficultyValue)
+            }
+
+            HStack(spacing: 10) {
+                Text(store.lastUpdated.map { "Updated " + Fmt.ago($0) } ?? "Updating\u{2026}")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 4)
+                Button(action: { ui.expanded = true }) {
+                    Image(systemName: "slider.horizontal.3")
+                        .font(.system(size: 11))
+                }
+                .buttonStyle(.plain)
+                .help("Settings")
+                Button(action: { NSApplication.shared.terminate(nil) }) {
+                    Image(systemName: "power")
+                        .font(.system(size: 11))
+                }
+                .buttonStyle(.plain)
+                .help("Quit MacBit")
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 10)
+        .padding(.bottom, 9)
+    }
+
+    private var verticalDivider: some View {
+        Rectangle()
+            .fill(Color.white.opacity(0.09))
+            .frame(width: 1, height: 26)
+            .padding(.horizontal, 10)
+    }
+
+    private func cell(_ label: String, _ value: String, wide: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(label)
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Text(value)
+                .font(.system(size: 14, weight: .semibold))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func mini(_ label: String, _ value: String) -> some View {
+        HStack(spacing: 4) {
+            Text(label)
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.system(size: 11, weight: .medium))
+                .monospacedDigit()
+            Spacer(minLength: 0)
+        }
+    }
+
+    // MARK: - Values
+
+    private var blockValue: String {
+        guard let block = store.block else { return "\u{2014}" }
+        return Fmt.grouped(block.height)
+    }
+
+    private var feeValue: String {
+        guard let fees = store.fees else { return "\u{2014}" }
+        return "\(Bitcoin.tier(fees, feeTier)) sat/vB"
+    }
+
+    private var priceValue: String {
+        guard let price = store.price else { return "\u{2014}" }
+        if satsMode {
+            return Fmt.satsPerFiat(price.fiatPerBtc, currency: price.currency)
+        }
+        return Fmt.fiatValue(price.fiatPerBtc, currency: price.currency)
+    }
+
+    private var halvingValue: String {
+        guard let block = store.block else { return "\u{2014}" }
+        return "\(Bitcoin.halving(next: block.height).daysLeft)d"
+    }
+
+    private var mempoolValue: String {
+        guard let mempool = store.mempool else { return "\u{2014}" }
+        return Fmt.compact(mempool.count)
+    }
+
+    private var difficultyValue: String {
+        guard let difficulty = store.difficulty else { return "\u{2014}" }
+        return Fmt.signedPercent(difficulty.difficultyChange)
+    }
+}

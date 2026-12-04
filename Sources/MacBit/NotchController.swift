@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import Combine
 
 /// A borderless panel that can take clicks without activating the app.
 final class NotchPanel: NSPanel {
@@ -7,24 +8,25 @@ final class NotchPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
-/// Drops the same panel content out of the notch. Shown by polling the mouse
-/// position rather than a global event monitor: no Accessibility permission, no
-/// event taps, and the show/hide rule is a rectangle test that can be reasoned
-/// about instead of a stream of callbacks.
+/// Drops a compact dark HUD out of the notch. Shown by polling the mouse position
+/// rather than a global event monitor: no Accessibility permission, no event taps,
+/// and the show/hide rule is a rectangle test instead of a stream of callbacks.
 final class NotchController {
     private let panel: NotchPanel
+    private let ui = NotchUI()
     private var hoverTimer: Timer?
+    private var cancellables = Set<AnyCancellable>()
     private var enabled = false
     private var isShown = false
 
-    private let panelWidth: CGFloat = 340
+    private let panelWidth: CGFloat = 380
 
     init(store: StatsStore) {
-        let hosting = NSHostingView(rootView: PanelView(store: store))
+        let hosting = NSHostingView(rootView: NotchContainer(store: store, ui: ui))
         hosting.autoresizingMask = [.width, .height]
 
         let created = NotchPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 340, height: 380),
+            contentRect: NSRect(x: 0, y: 0, width: 380, height: 110),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -39,7 +41,18 @@ final class NotchController {
         created.hidesOnDeactivate = false
         created.animationBehavior = .none
         created.isReleasedWhenClosed = false
+        // The HUD is dark on purpose, whatever the system appearance is, so the
+        // adaptive SwiftUI colors have to resolve against dark or the secondary
+        // text disappears into the black.
+        created.appearance = NSAppearance(named: .darkAqua)
         panel = created
+
+        ui.$expanded
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                DispatchQueue.main.async { self?.layout() }
+            }
+            .store(in: &cancellables)
     }
 
     func setEnabled(_ on: Bool) {
@@ -99,7 +112,8 @@ final class NotchController {
         guard let screen = targetScreen(), let content = panel.contentView else { return }
         content.layoutSubtreeIfNeeded()
         let fitting = content.fittingSize
-        let height = fitting.height > 120 ? fitting.height : 380
+        let available = screen.visibleFrame.height - 24
+        let height = min(max(fitting.height > 60 ? fitting.height : 110, 60), available)
         let inset = topInset(screen)
         let frame = NSRect(
             x: screen.frame.midX - panelWidth / 2,
@@ -107,7 +121,7 @@ final class NotchController {
             width: panelWidth,
             height: height
         )
-        panel.setFrame(frame, display: false)
+        panel.setFrame(frame, display: true)
     }
 
     // MARK: - Show / hide
@@ -133,5 +147,8 @@ final class NotchController {
         guard isShown else { return }
         panel.orderOut(nil)
         isShown = false
+        if ui.expanded {
+            ui.expanded = false
+        }
     }
 }

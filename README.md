@@ -33,7 +33,7 @@ Set under **Show in** in the panel:
 
 ```
 Menu bar   the status item only (default)
-Notch      hover the notch — the panel drops out under it, no menu bar item
+Notch      hover the notch — a compact dark HUD drops out under it, no menu bar item
 Both       status item plus hover panel
 ```
 
