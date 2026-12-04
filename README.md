@@ -50,9 +50,22 @@ first reading is a silent baseline. Balances come from mempool.space.
 
 ## Notch news
 
-The last five Bitcoin Magazine headlines rotate in the notch HUD every 6 seconds;
-click the line to open the article. Feed is fetched every 10 minutes and only
-while the notch is in use.
+The last five Bitcoin Magazine headlines rotate in the notch HUD every 6 seconds.
+
+```
+◀ ▶        prev / next headline (rotation pauses for 90s after a manual pick)
+list icon  expand all five headlines at once, click one to open it
+×          hide news; re-enable in Settings
+```
+
+Feed is fetched every 10 minutes, and only while the notch is in use.
+
+## Menu bar order
+
+Settings -> **Menu bar items**: every segment has a checkbox and up/down arrows,
+and the order you leave them in is the left-to-right order in the bar. Turning a
+segment off leaves it in place in the list, so it keeps its position when you turn
+it back on.
 
 ## Display modes
 

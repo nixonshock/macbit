@@ -229,6 +229,34 @@ struct SettingsContent: View {
     @AppStorage(Prefs.satsMode) private var satsMode: Bool = false
     @AppStorage(Prefs.refreshSeconds) private var refreshSeconds: Int = 60
     @AppStorage(Prefs.displayMode) private var displayMode: String = "menu"
+    @AppStorage(Prefs.menuOrder) private var menuOrder: String = MenuSegment.encode(MenuSegment.defaultOrder)
+
+    private var order: [MenuSegment] {
+        MenuSegment.ordered(from: menuOrder)
+    }
+
+    /// Each segment keeps its own @AppStorage boolean; this maps a row to the right
+    /// one so a dynamic, reorderable list still writes through the same keys.
+    private func toggleBinding(_ segment: MenuSegment) -> Binding<Bool> {
+        switch segment {
+        case .height: return $showHeight
+        case .fee: return $showFee
+        case .price: return $showPrice
+        case .change: return $showChange
+        case .halving: return $showHalving
+        case .difficulty: return $showDifficulty
+        case .mempool: return $showMempool
+        }
+    }
+
+    private func move(_ segment: MenuSegment, by offset: Int) {
+        var list = order
+        guard let index = list.firstIndex(of: segment) else { return }
+        let target = index + offset
+        guard target >= 0, target < list.count else { return }
+        list.swapAt(index, target)
+        menuOrder = MenuSegment.encode(list)
+    }
 
     var body: some View {
         ScrollView {
@@ -270,21 +298,40 @@ struct SettingsContent: View {
                 .frame(width: 120)
             }
 
-            Text("SHOW IN MENU BAR")
+            Text("MENU BAR ITEMS")
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.secondary)
 
-            VStack(alignment: .leading, spacing: 4) {
-                Toggle("Block height", isOn: $showHeight)
-                Toggle("Fee rate (sat/vB)", isOn: $showFee)
-                Toggle("Price", isOn: $showPrice)
-                Toggle("24h change", isOn: $showChange)
-                Toggle("Halving countdown", isOn: $showHalving)
-                Toggle("Difficulty adjustment", isOn: $showDifficulty)
-                Toggle("Mempool backlog", isOn: $showMempool)
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(order) { segment in
+                    HStack(spacing: 6) {
+                        Toggle("", isOn: toggleBinding(segment))
+                            .toggleStyle(.checkbox)
+                            .labelsHidden()
+                        Text(segment.title)
+                            .font(.system(size: 12))
+                        Spacer(minLength: 4)
+                        Button(action: { move(segment, by: -1) }) {
+                            Image(systemName: "chevron.up")
+                                .font(.system(size: 9))
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(order.first == segment)
+                        .help("Move left")
+                        Button(action: { move(segment, by: 1) }) {
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 9))
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(order.last == segment)
+                        .help("Move right")
+                    }
+                }
             }
-            .toggleStyle(.checkbox)
-            .font(.system(size: 12))
+
+            Text("Order runs left to right in the menu bar.")
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
 
             Divider()
 

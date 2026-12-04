@@ -50,7 +50,9 @@ final class NotchController {
         created.appearance = NSAppearance(named: .darkAqua)
         panel = created
 
-        ui.$expanded
+        // Any notch UI state (settings expanded, news list open) changes the panel
+        // height, so re-measure on all of them rather than on one flag.
+        ui.objectWillChange
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 DispatchQueue.main.async { self?.layout() }
@@ -162,8 +164,7 @@ final class NotchController {
         guard isShown else { return }
         panel.orderOut(nil)
         isShown = false
-        if ui.expanded {
-            ui.expanded = false
-        }
+        if ui.expanded { ui.expanded = false }
+        if ui.showNewsList { ui.showNewsList = false }
     }
 }

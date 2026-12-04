@@ -16,6 +16,8 @@ enum Prefs {
     static let refreshSeconds = "refreshSeconds"
     /// "menu" (status item only), "notch" (hover panel only), "both".
     static let displayMode = "displayMode"
+    /// Comma separated MenuSegment raw values, in display order.
+    static let menuOrder = "menuOrder"
 
     // Notifications
     static let notifyNewBlock = "notifyNewBlock"
@@ -46,6 +48,7 @@ enum Prefs {
             satsMode: false,
             refreshSeconds: 60,
             displayMode: "menu",
+            menuOrder: "height,fee,price,halving,change,difficulty,mempool",
             notifyNewBlock: false,
             notifyDifficulty: false,
             priceMoveAlert: false,

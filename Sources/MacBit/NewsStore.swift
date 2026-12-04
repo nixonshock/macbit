@@ -18,6 +18,7 @@ final class NewsStore: ObservableObject {
     private var fetchTimer: Timer?
     private var rotateTimer: Timer?
     private var lastFetch: Date?
+    private var manualUntil: Date?
 
     /// Notch mode only. Turning it off tears both timers down.
     func setActive(_ on: Bool) {
@@ -58,7 +59,22 @@ final class NewsStore: ObservableObject {
 
     private func rotate() {
         guard items.count > 1 else { return }
+        // Manual arrows win for 90 seconds — nothing is worse than a headline
+        // rotating away while it is being read.
+        if let until = manualUntil, Date() < until { return }
         index = (index + 1) % items.count
+    }
+
+    func goNext() {
+        guard !items.isEmpty else { return }
+        index = (index + 1) % items.count
+        manualUntil = Date().addingTimeInterval(90)
+    }
+
+    func goPrevious() {
+        guard !items.isEmpty else { return }
+        index = (index - 1 + items.count) % items.count
+        manualUntil = Date().addingTimeInterval(90)
     }
 
     func refresh() {

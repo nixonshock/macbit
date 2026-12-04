@@ -3,6 +3,7 @@ import AppKit
 
 final class NotchUI: ObservableObject {
     @Published var expanded = false
+    @Published var showNewsList = false
 }
 
 /// The notch content: a compact dark HUD, with the full settings reachable from
@@ -81,26 +82,80 @@ struct NotchStats: View {
                 mini("Difficulty", difficultyValue)
             }
 
-            if newsInNotch, let headline = news.current {
-                Button(action: {
-                    if let url = URL(string: headline.link) {
-                        NSWorkspace.shared.open(url)
+            if newsInNotch {
+                HStack(spacing: 6) {
+                    Button(action: { news.goPrevious() }) {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 9, weight: .semibold))
                     }
-                }) {
-                    HStack(spacing: 5) {
-                        Text("NEWS")
-                            .font(.system(size: 8, weight: .bold))
-                            .foregroundStyle(.secondary)
-                        Text(headline.title)
-                            .font(.system(size: 10))
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                        Spacer(minLength: 0)
+                    .buttonStyle(.plain)
+                    .help("Previous headline")
+
+                    Button(action: openCurrentHeadline) {
+                        HStack(spacing: 4) {
+                            Text("NEWS")
+                                .font(.system(size: 8, weight: .bold))
+                                .foregroundStyle(.secondary)
+                            Text(news.current?.title ?? "Loading headlines\u{2026}")
+                                .font(.system(size: 10))
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                        }
+                        .contentShape(Rectangle())
                     }
-                    .contentShape(Rectangle())
+                    .buttonStyle(.plain)
+
+                    Spacer(minLength: 0)
+
+                    Button(action: { news.goNext() }) {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 9, weight: .semibold))
+                    }
+                    .buttonStyle(.plain)
+                    .help("Next headline")
+
+                    Button(action: { ui.showNewsList.toggle() }) {
+                        Image(systemName: ui.showNewsList ? "chevron.up" : "list.bullet")
+                            .font(.system(size: 9, weight: .semibold))
+                    }
+                    .buttonStyle(.plain)
+                    .help("All headlines")
+
+                    Button(action: { newsInNotch = false }) {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 8, weight: .semibold))
+                    }
+                    .buttonStyle(.plain)
+                    .help("Hide news")
                 }
-                .buttonStyle(.plain)
-                .help(headline.title)
+
+                if ui.showNewsList {
+                    VStack(alignment: .leading, spacing: 3) {
+                        if news.items.isEmpty {
+                            Text("No headlines yet.")
+                                .font(.system(size: 10))
+                                .foregroundStyle(.secondary)
+                        } else {
+                            ForEach(news.items) { item in
+                                Button(action: { open(item.link) }) {
+                                    HStack(spacing: 5) {
+                                        Text("\u{2022}")
+                                            .font(.system(size: 9))
+                                            .foregroundStyle(.secondary)
+                                        Text(item.title)
+                                            .font(.system(size: 10))
+                                            .lineLimit(1)
+                                            .truncationMode(.tail)
+                                        Spacer(minLength: 0)
+                                    }
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                    .padding(.top, 2)
+                }
             }
 
             HStack(spacing: 10) {
@@ -194,5 +249,15 @@ struct NotchStats: View {
     private var difficultyValue: String {
         guard let difficulty = store.difficulty else { return "\u{2014}" }
         return Fmt.signedPercent(difficulty.difficultyChange)
+    }
+
+    private func open(_ link: String) {
+        guard let url = URL(string: link) else { return }
+        NSWorkspace.shared.open(url)
+    }
+
+    private func openCurrentHeadline() {
+        guard let headline = news.current else { return }
+        open(headline.link)
     }
 }
