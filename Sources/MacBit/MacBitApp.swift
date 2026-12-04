@@ -2,18 +2,11 @@ import SwiftUI
 
 @main
 struct MacBitApp: App {
-    @StateObject private var store = StatsStore()
-
-    init() {
-        Prefs.registerDefaults()
-    }
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     var body: some Scene {
-        MenuBarExtra {
-            PanelView(store: store)
-        } label: {
-            MenuLabelView(store: store)
+        Settings {
+            EmptyView()
         }
-        .menuBarExtraStyle(.window)
     }
 }

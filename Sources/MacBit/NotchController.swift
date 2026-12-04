@@ -1,0 +1,137 @@
+import AppKit
+import SwiftUI
+
+/// A borderless panel that can take clicks without activating the app.
+final class NotchPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+}
+
+/// Drops the same panel content out of the notch. Shown by polling the mouse
+/// position rather than a global event monitor: no Accessibility permission, no
+/// event taps, and the show/hide rule is a rectangle test that can be reasoned
+/// about instead of a stream of callbacks.
+final class NotchController {
+    private let panel: NotchPanel
+    private var hoverTimer: Timer?
+    private var enabled = false
+    private var isShown = false
+
+    private let panelWidth: CGFloat = 340
+
+    init(store: StatsStore) {
+        let hosting = NSHostingView(rootView: PanelView(store: store))
+        hosting.autoresizingMask = [.width, .height]
+
+        let created = NotchPanel(
+            contentRect: NSRect(x: 0, y: 0, width: 340, height: 380),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        created.contentView = hosting
+        created.isOpaque = false
+        created.backgroundColor = .clear
+        created.hasShadow = true
+        created.level = .statusBar
+        created.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        created.isMovable = false
+        created.hidesOnDeactivate = false
+        created.animationBehavior = .none
+        created.isReleasedWhenClosed = false
+        panel = created
+    }
+
+    func setEnabled(_ on: Bool) {
+        enabled = on
+        if on {
+            startPolling()
+        } else {
+            stopPolling()
+            hide()
+        }
+    }
+
+    private func startPolling() {
+        hoverTimer?.invalidate()
+        let timer = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in
+            self?.poll()
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        hoverTimer = timer
+    }
+
+    private func stopPolling() {
+        hoverTimer?.invalidate()
+        hoverTimer = nil
+    }
+
+    // MARK: - Geometry
+
+    private func targetScreen() -> NSScreen? {
+        if let notched = NSScreen.screens.first(where: { $0.auxiliaryTopLeftArea != nil }) {
+            return notched
+        }
+        return NSScreen.main
+    }
+
+    private func topInset(_ screen: NSScreen) -> CGFloat {
+        max(screen.safeAreaInsets.top, 24)
+    }
+
+    /// The strip of notch the mouse has to enter to open the panel.
+    private func hoverZone(_ screen: NSScreen) -> NSRect {
+        var width: CGFloat = 220
+        if let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
+            let notchWidth = screen.frame.width - left.width - right.width
+            width = max(notchWidth + 60, 220)
+        }
+        let inset = topInset(screen)
+        return NSRect(
+            x: screen.frame.midX - width / 2,
+            y: screen.frame.maxY - inset,
+            width: width,
+            height: inset + 4
+        )
+    }
+
+    private func layout() {
+        guard let screen = targetScreen(), let content = panel.contentView else { return }
+        content.layoutSubtreeIfNeeded()
+        let fitting = content.fittingSize
+        let height = fitting.height > 120 ? fitting.height : 380
+        let inset = topInset(screen)
+        let frame = NSRect(
+            x: screen.frame.midX - panelWidth / 2,
+            y: screen.frame.maxY - inset - height,
+            width: panelWidth,
+            height: height
+        )
+        panel.setFrame(frame, display: false)
+    }
+
+    // MARK: - Show / hide
+
+    private func poll() {
+        guard enabled, let screen = targetScreen() else { return }
+        let mouse = NSEvent.mouseLocation
+        if hoverZone(screen).contains(mouse) {
+            show()
+        } else if isShown && !panel.frame.contains(mouse) {
+            hide()
+        }
+    }
+
+    private func show() {
+        guard !isShown else { return }
+        layout()
+        panel.orderFrontRegardless()
+        isShown = true
+    }
+
+    private func hide() {
+        guard isShown else { return }
+        panel.orderOut(nil)
+        isShown = false
+    }
+}

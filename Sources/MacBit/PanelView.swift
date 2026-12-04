@@ -214,10 +214,21 @@ struct SettingsContent: View {
     @AppStorage(Prefs.currency) private var currency: String = "USD"
     @AppStorage(Prefs.satsMode) private var satsMode: Bool = false
     @AppStorage(Prefs.refreshSeconds) private var refreshSeconds: Int = 60
+    @AppStorage(Prefs.displayMode) private var displayMode: String = "menu"
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             preview
+
+            settingRow("Show in") {
+                Picker("", selection: $displayMode) {
+                    Text("Menu bar").tag("menu")
+                    Text("Notch").tag("notch")
+                    Text("Both").tag("both")
+                }
+                .labelsHidden()
+                .frame(width: 120)
+            }
 
             Text("SHOW IN MENU BAR")
                 .font(.system(size: 10, weight: .semibold))
@@ -279,23 +290,11 @@ struct SettingsContent: View {
     }
 
     private var preview: some View {
-        var prefs = LabelPrefs()
-        prefs.showHeight = showHeight
-        prefs.showFee = showFee
-        prefs.showPrice = showPrice
-        prefs.showChange = showChange
-        prefs.showHalving = showHalving
-        prefs.showDifficulty = showDifficulty
-        prefs.showMempool = showMempool
-        prefs.feeTier = feeTier
-        prefs.currency = currency
-        prefs.satsMode = satsMode
-
-        return VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 4) {
             Text("MENU BAR NOW")
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.secondary)
-            Text(LabelBuilder.text(store: store, prefs: prefs))
+            Text(LabelBuilder.text(store: store, prefs: LabelPrefs.current()))
                 .font(.system(size: 12))
                 .monospacedDigit()
                 .lineLimit(2)

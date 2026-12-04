@@ -27,6 +27,18 @@ Also in the panel: refresh interval (15s – 5 min), currency (USD EUR GBP JPY M
 SGD AUD CAD CHF), and the "price in sats" switch for the maxi view
 (`1,037 sat/$` instead of `$96,421`).
 
+## Display modes
+
+Set under **Show in** in the panel:
+
+```
+Menu bar   the status item only (default)
+Notch      hover the notch — the panel drops out under it, no menu bar item
+Both       status item plus hover panel
+```
+
+Click the status item for the full panel; the sliders button opens settings.
+
 ## Install
 
 Download `MacBit.zip` from the latest release, unzip, drag **MacBit.app** into

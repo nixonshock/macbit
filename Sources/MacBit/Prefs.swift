@@ -14,6 +14,8 @@ enum Prefs {
     static let currency = "currency"
     static let satsMode = "satsMode"
     static let refreshSeconds = "refreshSeconds"
+    /// "menu" (status item only), "notch" (hover panel only), "both".
+    static let displayMode = "displayMode"
 
     static func registerDefaults() {
         UserDefaults.standard.register(defaults: [
@@ -27,7 +29,8 @@ enum Prefs {
             feeTier: "fastest",
             currency: "USD",
             satsMode: false,
-            refreshSeconds: 60
+            refreshSeconds: 60,
+            displayMode: "menu"
         ])
     }
 }

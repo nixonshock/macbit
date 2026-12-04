@@ -15,6 +15,25 @@ struct LabelPrefs {
     var satsMode = false
 }
 
+extension LabelPrefs {
+    /// Reads the registered defaults, so the status item and the panel preview
+    /// are composed from the same values no matter who asks.
+    static func current(_ defaults: UserDefaults = .standard) -> LabelPrefs {
+        var prefs = LabelPrefs()
+        prefs.showHeight = defaults.bool(forKey: Prefs.showHeight)
+        prefs.showFee = defaults.bool(forKey: Prefs.showFee)
+        prefs.showPrice = defaults.bool(forKey: Prefs.showPrice)
+        prefs.showChange = defaults.bool(forKey: Prefs.showChange)
+        prefs.showHalving = defaults.bool(forKey: Prefs.showHalving)
+        prefs.showDifficulty = defaults.bool(forKey: Prefs.showDifficulty)
+        prefs.showMempool = defaults.bool(forKey: Prefs.showMempool)
+        prefs.feeTier = defaults.string(forKey: Prefs.feeTier) ?? "fastest"
+        prefs.currency = defaults.string(forKey: Prefs.currency) ?? "USD"
+        prefs.satsMode = defaults.bool(forKey: Prefs.satsMode)
+        return prefs
+    }
+}
+
 enum LabelBuilder {
     static func text(store: StatsStore, prefs: LabelPrefs) -> String {
         var parts: [String] = []
