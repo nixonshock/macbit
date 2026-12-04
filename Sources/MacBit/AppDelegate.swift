@@ -52,6 +52,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             name: UserDefaults.didChangeNotification,
             object: nil
         )
+
+        let workspace = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
+            workspace.addObserver(self, selector: #selector(systemSlept), name: name, object: nil)
+        }
+        for name in [NSWorkspace.screensDidWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
+            workspace.addObserver(self, selector: #selector(systemWoke), name: name, object: nil)
+        }
+    }
+
+    /// Nothing to poll while the display is off or the session is locked: the
+    /// numbers cannot be read, so the requests are pure waste.
+    @objc private func systemSlept() {
+        store.pause()
+        notch?.setSleeping(true)
+    }
+
+    @objc private func systemWoke() {
+        store.resume()
+        notch?.setSleeping(false)
+        store.refresh(scope: .needed)
     }
 
     func applicationWillTerminate(_ notification: Notification) {

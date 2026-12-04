@@ -10,6 +10,30 @@ struct Snapshot {
     var failures: [String] = []
 }
 
+/// Which endpoints a refresh is allowed to hit.
+struct Needs {
+    var block = true
+    var fees = true
+    var mempool = true
+    var difficulty = true
+    var price = true
+
+    static let all = Needs()
+
+    /// Only what the menu bar actually shows. Block height drives both the height
+    /// and the halving segments, so it stays; the rest are skipped until something
+    /// is displaying them. An open panel asks for everything.
+    static func forMenuBar(_ prefs: LabelPrefs) -> Needs {
+        Needs(
+            block: prefs.showHeight || prefs.showHalving,
+            fees: prefs.showFee,
+            mempool: prefs.showMempool,
+            difficulty: prefs.showDifficulty,
+            price: prefs.showPrice || prefs.showChange
+        )
+    }
+}
+
 /// One store for the whole app. A 5 second heartbeat checks whether the user's
 /// chosen refresh interval has elapsed, so changing the interval takes effect
 /// immediately without restarting the timer.
@@ -25,6 +49,8 @@ final class StatsStore: ObservableObject {
 
     private var timer: Timer?
     private var lastAttempt: Date?
+    private var lastFullFetch: Date?
+    private var paused = false
 
     init() {
         DispatchQueue.main.async { [weak self] in
@@ -37,6 +63,7 @@ final class StatsStore: ObservableObject {
     }
 
     func start() {
+        guard !paused else { return }
         timer?.invalidate()
         let created = Timer(timeInterval: 5, repeats: true) { [weak self] _ in
             self?.tick()
@@ -46,6 +73,19 @@ final class StatsStore: ObservableObject {
         tick()
     }
 
+    /// Screen asleep or session locked: stop the heartbeat entirely.
+    func pause() {
+        paused = true
+        timer?.invalidate()
+        timer = nil
+    }
+
+    func resume() {
+        guard paused else { return }
+        paused = false
+        start()
+    }
+
     private var refreshInterval: TimeInterval {
         let raw = UserDefaults.standard.integer(forKey: Prefs.refreshSeconds)
         return TimeInterval(raw > 0 ? raw : 60)
@@ -53,26 +93,37 @@ final class StatsStore: ObservableObject {
 
     func tick() {
         if let last = lastAttempt, Date().timeIntervalSince(last) < refreshInterval { return }
-        refresh()
+        refresh(scope: .needed)
     }
 
-    /// Called when the panel opens so a stale number is never what the user sees.
+    /// Called when a panel opens: the panel shows every field, so a stale number
+    /// is never what the user sees.
     func refreshIfStale() {
-        if let last = lastAttempt, Date().timeIntervalSince(last) < refreshInterval { return }
-        refresh()
+        if let last = lastFullFetch, Date().timeIntervalSince(last) < refreshInterval { return }
+        refresh(scope: .all)
     }
 
-    func refresh() {
+    func refresh(scope: FetchScope = .all) {
         guard !isLoading else { return }
         isLoading = true
         lastAttempt = Date()
         let currency = UserDefaults.standard.string(forKey: Prefs.currency) ?? "USD"
+        let needs: Needs
+        switch scope {
+        case .all:
+            needs = .all
+        case .needed:
+            needs = Needs.forMenuBar(LabelPrefs.current())
+        }
 
         Task {
-            let snapshot = await StatsStore.buildSnapshot(currency: currency)
+            let snapshot = await StatsStore.buildSnapshot(currency: currency, needs: needs)
             await MainActor.run {
                 self.apply(snapshot)
                 self.isLoading = false
+                if scope == .all && snapshot.failures.isEmpty {
+                    self.lastFullFetch = Date()
+                }
             }
         }
     }
@@ -92,39 +143,54 @@ final class StatsStore: ObservableObject {
         }
     }
 
-    private static func buildSnapshot(currency: String) async -> Snapshot {
+    private static func buildSnapshot(currency: String, needs: Needs) async -> Snapshot {
         var snapshot = Snapshot()
 
-        do {
-            snapshot.block = try await API.recentBlock()
-        } catch {
-            snapshot.failures.append("block")
+        if needs.block {
+            do {
+                snapshot.block = try await API.recentBlock()
+            } catch {
+                snapshot.failures.append("block")
+            }
         }
 
-        do {
-            snapshot.fees = try await API.recommendedFees()
-        } catch {
-            snapshot.failures.append("fees")
+        if needs.fees {
+            do {
+                snapshot.fees = try await API.recommendedFees()
+            } catch {
+                snapshot.failures.append("fees")
+            }
         }
 
-        do {
-            snapshot.mempool = try await API.mempool()
-        } catch {
-            snapshot.failures.append("mempool")
+        if needs.mempool {
+            do {
+                snapshot.mempool = try await API.mempool()
+            } catch {
+                snapshot.failures.append("mempool")
+            }
         }
 
-        do {
-            snapshot.difficulty = try await API.difficultyAdjustment()
-        } catch {
-            snapshot.failures.append("difficulty")
+        if needs.difficulty {
+            do {
+                snapshot.difficulty = try await API.difficultyAdjustment()
+            } catch {
+                snapshot.failures.append("difficulty")
+            }
         }
 
-        do {
-            snapshot.price = try await API.price(currency: currency)
-        } catch {
-            snapshot.failures.append("price")
+        if needs.price {
+            do {
+                snapshot.price = try await API.price(currency: currency)
+            } catch {
+                snapshot.failures.append("price")
+            }
         }
 
         return snapshot
     }
+}
+
+enum FetchScope: Equatable {
+    case needed
+    case all
 }

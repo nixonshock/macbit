@@ -13,15 +13,18 @@ final class NotchPanel: NSPanel {
 /// and the show/hide rule is a rectangle test instead of a stream of callbacks.
 final class NotchController {
     private let panel: NotchPanel
+    private let store: StatsStore
     private let ui = NotchUI()
     private var hoverTimer: Timer?
     private var cancellables = Set<AnyCancellable>()
     private var enabled = false
     private var isShown = false
+    private var sleeping = false
 
     private let panelWidth: CGFloat = 380
 
     init(store: StatsStore) {
+        self.store = store
         let hosting = NSHostingView(rootView: NotchContainer(store: store, ui: ui))
         hosting.autoresizingMask = [.width, .height]
 
@@ -57,7 +60,7 @@ final class NotchController {
 
     func setEnabled(_ on: Bool) {
         enabled = on
-        if on {
+        if on && !sleeping {
             startPolling()
         } else {
             stopPolling()
@@ -65,9 +68,20 @@ final class NotchController {
         }
     }
 
+    /// Display asleep or session locked — keep the mode, stop the polling.
+    func setSleeping(_ on: Bool) {
+        sleeping = on
+        if on {
+            stopPolling()
+            hide()
+        } else if enabled {
+            startPolling()
+        }
+    }
+
     private func startPolling() {
         hoverTimer?.invalidate()
-        let timer = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
             self?.poll()
         }
         RunLoop.main.add(timer, forMode: .common)
@@ -138,6 +152,7 @@ final class NotchController {
 
     private func show() {
         guard !isShown else { return }
+        store.refreshIfStale()
         layout()
         panel.orderFrontRegardless()
         isShown = true

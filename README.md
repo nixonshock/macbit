@@ -66,6 +66,15 @@ Needs only the Command Line Tools (`xcode-select --install`) — no Xcode projec
 CI builds every push on `macos-latest` and attaches the zip to a Release on a
 `v*` tag.
 
+## Battery and network
+
+- Only the endpoints your menu bar needs are polled; the rest are fetched when a
+  panel opens. A full refresh is ~7 KiB across 5 requests.
+- At the default 60 s interval that is roughly 10 MiB/day, and less when segments
+  are off.
+- Polling stops entirely when the display sleeps or the session locks, and resumes
+  with a fresh fetch on wake.
+
 ## Data
 
 - Network data: [mempool.space](https://mempool.space) — blocks, fees, mempool, difficulty
