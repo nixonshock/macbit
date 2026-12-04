@@ -23,7 +23,7 @@ struct NotchContainer: View {
                 NotchStats(store: store, ui: ui, news: news)
             }
         }
-        .frame(width: 380)
+        .frame(width: 420)
         .fixedSize(horizontal: false, vertical: true)
         .background(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
@@ -41,17 +41,19 @@ struct NotchContainer: View {
             HStack(spacing: 6) {
                 Button(action: { ui.expanded = false }) {
                     Image(systemName: "chevron.left")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 12, weight: .semibold))
+                        .frame(width: 22, height: 20)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 Text("Settings")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 13, weight: .semibold))
                 Spacer()
             }
-            .padding(.horizontal, 14)
-            .padding(.top, 10)
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
 
-            SettingsContent(store: store, addresses: addresses)
+            SettingsContent(store: store, addresses: addresses, width: 420)
         }
         .padding(.bottom, 10)
     }
@@ -67,7 +69,7 @@ struct NotchStats: View {
     @AppStorage(Prefs.newsInNotch) private var newsInNotch: Bool = true
 
     var body: some View {
-        VStack(spacing: 9) {
+        VStack(spacing: 11) {
             HStack(spacing: 0) {
                 cell("BLOCK", blockValue, wide: true)
                 verticalDivider
@@ -86,7 +88,9 @@ struct NotchStats: View {
                 HStack(spacing: 6) {
                     Button(action: { news.goPrevious() }) {
                         Image(systemName: "chevron.left")
-                            .font(.system(size: 9, weight: .semibold))
+                            .font(.system(size: 11, weight: .semibold))
+                            .frame(width: 20, height: 20)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .help("Previous headline")
@@ -109,24 +113,30 @@ struct NotchStats: View {
 
                     Button(action: { news.goNext() }) {
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 9, weight: .semibold))
+                            .font(.system(size: 11, weight: .semibold))
+                            .frame(width: 20, height: 20)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .help("Next headline")
 
                     Button(action: { ui.showNewsList.toggle() }) {
                         Image(systemName: ui.showNewsList ? "chevron.up" : "list.bullet")
-                            .font(.system(size: 9, weight: .semibold))
+                            .font(.system(size: 11, weight: .semibold))
+                            .frame(width: 20, height: 20)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .help("All headlines")
 
                     Button(action: { newsInNotch = false }) {
                         Image(systemName: "xmark")
-                            .font(.system(size: 8, weight: .semibold))
+                            .font(.system(size: 10, weight: .semibold))
+                            .frame(width: 20, height: 20)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .help("Hide news")
+                    .help("Hide news \u{2014} bring it back with the newspaper button below")
                 }
 
                 if ui.showNewsList {
@@ -158,45 +168,59 @@ struct NotchStats: View {
                 }
             }
 
-            HStack(spacing: 10) {
+            HStack(spacing: 6) {
                 Text(store.lastUpdated.map { "Updated " + Fmt.ago($0) } ?? "Updating\u{2026}")
-                    .font(.system(size: 10))
+                    .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 4)
+                if !newsInNotch {
+                    Button(action: { newsInNotch = true }) {
+                        Image(systemName: "newspaper")
+                            .font(.system(size: 12))
+                            .frame(width: 22, height: 20)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Show news")
+                }
                 Button(action: { ui.expanded = true }) {
                     Image(systemName: "slider.horizontal.3")
-                        .font(.system(size: 11))
+                        .font(.system(size: 12))
+                        .frame(width: 22, height: 20)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .help("Settings")
                 Button(action: { NSApplication.shared.terminate(nil) }) {
                     Image(systemName: "power")
-                        .font(.system(size: 11))
+                        .font(.system(size: 12))
+                        .frame(width: 22, height: 20)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .help("Quit MacBit")
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.top, 10)
-        .padding(.bottom, 9)
+        .padding(.horizontal, 16)
+        .padding(.top, 12)
+        .padding(.bottom, 10)
     }
 
     private var verticalDivider: some View {
         Rectangle()
             .fill(Color.white.opacity(0.09))
-            .frame(width: 1, height: 26)
-            .padding(.horizontal, 10)
+            .frame(width: 1, height: 30)
+            .padding(.horizontal, 12)
     }
 
     private func cell(_ label: String, _ value: String, wide: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
+        VStack(alignment: .leading, spacing: 2) {
             Text(label)
-                .font(.system(size: 9, weight: .semibold))
+                .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             Text(value)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.system(size: 16, weight: .semibold))
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
@@ -205,12 +229,12 @@ struct NotchStats: View {
     }
 
     private func mini(_ label: String, _ value: String) -> some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 5) {
             Text(label)
-                .font(.system(size: 10))
+                .font(.system(size: 11))
                 .foregroundStyle(.secondary)
             Text(value)
-                .font(.system(size: 11, weight: .medium))
+                .font(.system(size: 12, weight: .medium))
                 .monospacedDigit()
             Spacer(minLength: 0)
         }

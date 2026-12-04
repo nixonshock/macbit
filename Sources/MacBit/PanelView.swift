@@ -15,7 +15,7 @@ struct PanelView: View {
             header
             Divider()
             if ui.showSettings {
-                SettingsContent(store: store, addresses: addresses)
+                SettingsContent(store: store, addresses: addresses, width: 340)
             } else {
                 StatsContent(store: store)
             }
@@ -203,6 +203,7 @@ struct StatsContent: View {
 struct SettingsContent: View {
     @ObservedObject var store: StatsStore
     @ObservedObject var addresses: AddressStore
+    var width: CGFloat
     @ObservedObject private var alerts = Alerts.shared
     @StateObject private var draft = AddressDraft()
 
@@ -262,7 +263,7 @@ struct SettingsContent: View {
         ScrollView {
             content
         }
-        .frame(width: 340, height: 470)
+        .frame(width: width, height: 470)
         .onChange(of: notifyNewBlock) { value in
             if value { alerts.request() }
         }
@@ -299,28 +300,32 @@ struct SettingsContent: View {
             }
 
             Text("MENU BAR ITEMS")
-                .font(.system(size: 10, weight: .semibold))
+                .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.secondary)
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 5) {
                 ForEach(order) { segment in
                     HStack(spacing: 6) {
                         Toggle("", isOn: toggleBinding(segment))
                             .toggleStyle(.checkbox)
                             .labelsHidden()
                         Text(segment.title)
-                            .font(.system(size: 12))
+                            .font(.system(size: 13))
                         Spacer(minLength: 4)
                         Button(action: { move(segment, by: -1) }) {
                             Image(systemName: "chevron.up")
-                                .font(.system(size: 9))
+                                .font(.system(size: 11, weight: .semibold))
+                                .frame(width: 22, height: 18)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .disabled(order.first == segment)
                         .help("Move left")
                         Button(action: { move(segment, by: 1) }) {
                             Image(systemName: "chevron.down")
-                                .font(.system(size: 9))
+                                .font(.system(size: 11, weight: .semibold))
+                                .frame(width: 22, height: 18)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .disabled(order.last == segment)
@@ -330,16 +335,16 @@ struct SettingsContent: View {
             }
 
             Text("Order runs left to right in the menu bar.")
-                .font(.system(size: 10))
+                .font(.system(size: 11))
                 .foregroundStyle(.secondary)
 
             Divider()
 
             Text("NOTIFICATIONS")
-                .font(.system(size: 10, weight: .semibold))
+                .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.secondary)
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 6) {
                 Toggle("New block found", isOn: $notifyNewBlock)
                 Toggle("Difficulty adjustment", isOn: $notifyDifficulty)
                 eventRow("Price move", isOn: $priceMoveAlert) {
@@ -359,7 +364,7 @@ struct SettingsContent: View {
                 }
             }
             .toggleStyle(.checkbox)
-            .font(.system(size: 12))
+            .font(.system(size: 13))
 
             HStack(spacing: 8) {
                 if alerts.denied {
@@ -369,49 +374,51 @@ struct SettingsContent: View {
                 }
                 Spacer(minLength: 0)
                 Button("Send test") { alerts.test() }
-                    .font(.system(size: 11))
+                    .font(.system(size: 12))
             }
 
             Divider()
 
             Text("WATCHED ADDRESSES")
-                .font(.system(size: 10, weight: .semibold))
+                .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.secondary)
 
             HStack(spacing: 5) {
                 TextField("address", text: $draft.address)
                     .textFieldStyle(.roundedBorder)
-                    .font(.system(size: 11))
+                    .font(.system(size: 12))
                 TextField("label", text: $draft.label)
                     .textFieldStyle(.roundedBorder)
-                    .font(.system(size: 11))
-                    .frame(width: 62)
+                    .font(.system(size: 12))
+                    .frame(width: 70)
                 Button("Add") {
                     addresses.add(draft.address, label: draft.label)
                     draft.address = ""
                     draft.label = ""
                 }
-                .font(.system(size: 11))
+                .font(.system(size: 12))
             }
 
             if addresses.addresses.isEmpty {
                 Text("Add an address to watch it for transactions.")
-                    .font(.system(size: 10))
+                    .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(addresses.addresses) { item in
                     HStack(spacing: 6) {
                         Text(item.label)
-                            .font(.system(size: 11))
+                            .font(.system(size: 12))
                             .lineLimit(1)
                         Spacer(minLength: 4)
                         Text(balanceText(item.address))
-                            .font(.system(size: 11))
+                            .font(.system(size: 12))
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
                         Button(action: { addresses.remove(item.address) }) {
                             Image(systemName: "xmark.circle.fill")
-                                .font(.system(size: 10))
+                                .font(.system(size: 11))
+                                .frame(width: 18, height: 16)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                     }
@@ -427,12 +434,12 @@ struct SettingsContent: View {
             Divider()
 
             Text("NOTCH NEWS")
-                .font(.system(size: 10, weight: .semibold))
+                .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.secondary)
 
             Toggle("Bitcoin Magazine headlines", isOn: $newsInNotch)
                 .toggleStyle(.checkbox)
-                .font(.system(size: 12))
+                .font(.system(size: 13))
 
             Divider()
 
@@ -473,14 +480,14 @@ struct SettingsContent: View {
                 .toggleStyle(.checkbox)
                 .font(.system(size: 12))
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
     }
 
     private var preview: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("MENU BAR NOW")
-                .font(.system(size: 10, weight: .semibold))
+                .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.secondary)
             Text(LabelBuilder.text(store: store, prefs: LabelPrefs.current()))
                 .font(.system(size: 12))
@@ -514,14 +521,14 @@ struct SettingsContent: View {
             Spacer(minLength: 2)
             trailing()
         }
-        .font(.system(size: 12))
+        .font(.system(size: 13))
     }
 
     private func numberField(_ value: Binding<Int>, width: CGFloat) -> some View {
         TextField("", value: value, format: .number)
             .textFieldStyle(.roundedBorder)
             .multilineTextAlignment(.trailing)
-            .font(.system(size: 11))
+            .font(.system(size: 12))
             .frame(width: width)
     }
 

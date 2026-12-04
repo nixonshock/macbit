@@ -21,7 +21,7 @@ final class NotchController {
     private var isShown = false
     private var sleeping = false
 
-    private let panelWidth: CGFloat = 380
+    private let panelWidth: CGFloat = 420
 
     init(store: StatsStore, addresses: AddressStore, news: NewsStore) {
         self.store = store
