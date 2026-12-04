@@ -23,9 +23,9 @@ final class NotchController {
 
     private let panelWidth: CGFloat = 380
 
-    init(store: StatsStore) {
+    init(store: StatsStore, addresses: AddressStore, news: NewsStore) {
         self.store = store
-        let hosting = NSHostingView(rootView: NotchContainer(store: store, ui: ui))
+        let hosting = NSHostingView(rootView: NotchContainer(store: store, ui: ui, addresses: addresses, news: news))
         hosting.autoresizingMask = [.width, .height]
 
         let created = NotchPanel(

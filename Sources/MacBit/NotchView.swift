@@ -11,13 +11,15 @@ final class NotchUI: ObservableObject {
 struct NotchContainer: View {
     @ObservedObject var store: StatsStore
     @ObservedObject var ui: NotchUI
+    @ObservedObject var addresses: AddressStore
+    @ObservedObject var news: NewsStore
 
     var body: some View {
         Group {
             if ui.expanded {
                 settings
             } else {
-                NotchStats(store: store, ui: ui)
+                NotchStats(store: store, ui: ui, news: news)
             }
         }
         .frame(width: 380)
@@ -48,7 +50,7 @@ struct NotchContainer: View {
             .padding(.horizontal, 14)
             .padding(.top, 10)
 
-            SettingsContent(store: store)
+            SettingsContent(store: store, addresses: addresses)
         }
         .padding(.bottom, 10)
     }
@@ -57,9 +59,11 @@ struct NotchContainer: View {
 struct NotchStats: View {
     @ObservedObject var store: StatsStore
     @ObservedObject var ui: NotchUI
+    @ObservedObject var news: NewsStore
 
     @AppStorage(Prefs.feeTier) private var feeTier: String = "fastest"
     @AppStorage(Prefs.satsMode) private var satsMode: Bool = false
+    @AppStorage(Prefs.newsInNotch) private var newsInNotch: Bool = true
 
     var body: some View {
         VStack(spacing: 9) {
@@ -75,6 +79,28 @@ struct NotchStats: View {
                 mini("Halving", halvingValue)
                 mini("Mempool", mempoolValue)
                 mini("Difficulty", difficultyValue)
+            }
+
+            if newsInNotch, let headline = news.current {
+                Button(action: {
+                    if let url = URL(string: headline.link) {
+                        NSWorkspace.shared.open(url)
+                    }
+                }) {
+                    HStack(spacing: 5) {
+                        Text("NEWS")
+                            .font(.system(size: 8, weight: .bold))
+                            .foregroundStyle(.secondary)
+                        Text(headline.title)
+                            .font(.system(size: 10))
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(headline.title)
             }
 
             HStack(spacing: 10) {

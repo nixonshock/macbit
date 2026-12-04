@@ -49,6 +49,10 @@ enum API {
         try await decode("https://mempool.space/api/v1/difficulty-adjustment", as: DifficultyAdjustment.self)
     }
 
+    static func addressStats(_ address: String) async throws -> AddressStats {
+        try await decode("https://mempool.space/api/address/\(address)", as: AddressStats.self)
+    }
+
     // MARK: - Price
 
     private struct CoinGeckoQuote: Decodable {

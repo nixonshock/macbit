@@ -9,6 +9,8 @@ import Combine
 /// when this class says so, so the bar can never vanish on its own.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let store = StatsStore()
+    private let addresses = AddressStore()
+    private let news = NewsStore()
     private var statusItem: NSStatusItem?
     private var popover: NSPopover?
     private var notch: NotchController?
@@ -32,10 +34,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let pop = NSPopover()
         pop.behavior = .transient
         pop.animates = false
-        pop.contentViewController = NSHostingController(rootView: PanelView(store: store))
+        pop.contentViewController = NSHostingController(rootView: PanelView(store: store, addresses: addresses))
         popover = pop
 
-        notch = NotchController(store: store)
+        notch = NotchController(store: store, addresses: addresses, news: news)
 
         applyDisplayMode()
         updateTitle()
@@ -101,6 +103,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let mode = UserDefaults.standard.string(forKey: Prefs.displayMode) ?? "menu"
         statusItem?.isVisible = mode != "notch"
         notch?.setEnabled(mode != "menu")
+        news.setActive(mode != "menu")
+        addresses.startIfNeeded()
     }
 
     @objc private func togglePopover(_ sender: Any?) {

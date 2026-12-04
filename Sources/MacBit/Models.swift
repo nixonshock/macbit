@@ -124,6 +124,10 @@ enum Fmt {
         return String(value)
     }
 
+    static func sats(_ value: Int) -> String {
+        grouped(value) + " sats"
+    }
+
     static func fiatValue(_ value: Double, currency: String) -> String {
         let symbol = Currencies.symbol(currency)
         if value >= 1_000 {

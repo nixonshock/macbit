@@ -29,16 +29,30 @@ SGD AUD CAD CHF), and the "price in sats" switch for the maxi view
 
 ## Notifications
 
-Two optional alerts, off by default:
+Six alerts, all off by default, all editable in settings:
 
 ```
-New block found         title Block 842,194, body transaction count
-Difficulty adjustment   the actual applied change, from two consecutive blocks
+New block found          Block 842,194 / transaction count
+Difficulty adjustment    the applied change, from two consecutive blocks
+Price move               X% in one hour, one alert per 30 min
+Address activity         a watched address received or sent
+Fee dropped to           send-mode alert, e.g. at or below 1 sat/vB
+High fee                 fee market is hot, e.g. above 50 sat/vB
 ```
 
-Local notifications only — no push service. Turn one on and the app asks for
-permission; **Send test** next to the toggles proves it works without waiting for
-a block.
+Block, difficulty, fee and address alerts are edge-triggered: they fire on the
+crossing, not on every refresh, so a market parked on your threshold stays quiet.
+
+Addresses are watch-only — paste an address and a label, no keys, no wallet. The
+first reading is a silent baseline. Balances come from mempool.space.
+
+**Send test** proves the permission path without waiting for a block.
+
+## Notch news
+
+The last five Bitcoin Magazine headlines rotate in the notch HUD every 6 seconds;
+click the line to open the article. Feed is fetched every 10 minutes and only
+while the notch is in use.
 
 ## Display modes
 

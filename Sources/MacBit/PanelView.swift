@@ -7,6 +7,7 @@ final class PanelUI: ObservableObject {
 
 struct PanelView: View {
     @ObservedObject var store: StatsStore
+    @ObservedObject var addresses: AddressStore
     @StateObject private var ui = PanelUI()
 
     var body: some View {
@@ -14,7 +15,7 @@ struct PanelView: View {
             header
             Divider()
             if ui.showSettings {
-                SettingsContent(store: store)
+                SettingsContent(store: store, addresses: addresses)
             } else {
                 StatsContent(store: store)
             }
@@ -201,10 +202,20 @@ struct StatsContent: View {
 
 struct SettingsContent: View {
     @ObservedObject var store: StatsStore
+    @ObservedObject var addresses: AddressStore
     @ObservedObject private var alerts = Alerts.shared
+    @StateObject private var draft = AddressDraft()
 
     @AppStorage(Prefs.notifyNewBlock) private var notifyNewBlock: Bool = false
     @AppStorage(Prefs.notifyDifficulty) private var notifyDifficulty: Bool = false
+    @AppStorage(Prefs.priceMoveAlert) private var priceMoveAlert: Bool = false
+    @AppStorage(Prefs.priceMovePercent) private var priceMovePercent: Int = 3
+    @AppStorage(Prefs.addressAlert) private var addressAlert: Bool = false
+    @AppStorage(Prefs.feeDropAlert) private var feeDropAlert: Bool = false
+    @AppStorage(Prefs.feeDropTarget) private var feeDropTarget: Int = 1
+    @AppStorage(Prefs.highFeeAlert) private var highFeeAlert: Bool = false
+    @AppStorage(Prefs.highFeeThreshold) private var highFeeThreshold: Int = 50
+    @AppStorage(Prefs.newsInNotch) private var newsInNotch: Bool = true
 
     @AppStorage(Prefs.showHeight) private var showHeight: Bool = true
     @AppStorage(Prefs.showFee) private var showFee: Bool = true
@@ -220,6 +231,32 @@ struct SettingsContent: View {
     @AppStorage(Prefs.displayMode) private var displayMode: String = "menu"
 
     var body: some View {
+        ScrollView {
+            content
+        }
+        .frame(width: 340, height: 470)
+        .onChange(of: notifyNewBlock) { value in
+            if value { alerts.request() }
+        }
+        .onChange(of: notifyDifficulty) { value in
+            if value { alerts.request() }
+        }
+        .onChange(of: priceMoveAlert) { value in
+            if value { alerts.request() }
+        }
+        .onChange(of: feeDropAlert) { value in
+            if value { alerts.request(); store.refresh(scope: .all) }
+        }
+        .onChange(of: highFeeAlert) { value in
+            if value { alerts.request(); store.refresh(scope: .all) }
+        }
+        .onChange(of: addressAlert) { value in
+            if value { alerts.request() }
+            addresses.startIfNeeded()
+        }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 10) {
             preview
 
@@ -258,6 +295,21 @@ struct SettingsContent: View {
             VStack(alignment: .leading, spacing: 4) {
                 Toggle("New block found", isOn: $notifyNewBlock)
                 Toggle("Difficulty adjustment", isOn: $notifyDifficulty)
+                eventRow("Price move", isOn: $priceMoveAlert) {
+                    numberField($priceMovePercent, width: 28)
+                    unit("% / hour")
+                }
+                eventRow("Fee dropped to", isOn: $feeDropAlert) {
+                    numberField($feeDropTarget, width: 30)
+                    unit("sat/vB")
+                }
+                eventRow("High fee", isOn: $highFeeAlert) {
+                    numberField($highFeeThreshold, width: 30)
+                    unit("sat/vB")
+                }
+                eventRow("Address activity", isOn: $addressAlert) {
+                    EmptyView()
+                }
             }
             .toggleStyle(.checkbox)
             .font(.system(size: 12))
@@ -272,6 +324,68 @@ struct SettingsContent: View {
                 Button("Send test") { alerts.test() }
                     .font(.system(size: 11))
             }
+
+            Divider()
+
+            Text("WATCHED ADDRESSES")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.secondary)
+
+            HStack(spacing: 5) {
+                TextField("address", text: $draft.address)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 11))
+                TextField("label", text: $draft.label)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 11))
+                    .frame(width: 62)
+                Button("Add") {
+                    addresses.add(draft.address, label: draft.label)
+                    draft.address = ""
+                    draft.label = ""
+                }
+                .font(.system(size: 11))
+            }
+
+            if addresses.addresses.isEmpty {
+                Text("Add an address to watch it for transactions.")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(addresses.addresses) { item in
+                    HStack(spacing: 6) {
+                        Text(item.label)
+                            .font(.system(size: 11))
+                            .lineLimit(1)
+                        Spacer(minLength: 4)
+                        Text(balanceText(item.address))
+                            .font(.system(size: 11))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                        Button(action: { addresses.remove(item.address) }) {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 10))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+
+            if let error = addresses.lastError {
+                Text(error)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.orange)
+            }
+
+            Divider()
+
+            Text("NOTCH NEWS")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.secondary)
+
+            Toggle("Bitcoin Magazine headlines", isOn: $newsInNotch)
+                .toggleStyle(.checkbox)
+                .font(.system(size: 12))
 
             Divider()
 
@@ -314,12 +428,6 @@ struct SettingsContent: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .onChange(of: notifyNewBlock) { value in
-            if value { alerts.request() }
-        }
-        .onChange(of: notifyDifficulty) { value in
-            if value { alerts.request() }
-        }
     }
 
     private var preview: some View {
@@ -346,5 +454,38 @@ struct SettingsContent: View {
             Spacer(minLength: 8)
             content()
         }
+    }
+
+    private func eventRow<Content: View>(
+        _ title: String,
+        isOn: Binding<Bool>,
+        @ViewBuilder trailing: () -> Content
+    ) -> some View {
+        HStack(spacing: 5) {
+            Toggle(title, isOn: isOn)
+                .toggleStyle(.checkbox)
+            Spacer(minLength: 2)
+            trailing()
+        }
+        .font(.system(size: 12))
+    }
+
+    private func numberField(_ value: Binding<Int>, width: CGFloat) -> some View {
+        TextField("", value: value, format: .number)
+            .textFieldStyle(.roundedBorder)
+            .multilineTextAlignment(.trailing)
+            .font(.system(size: 11))
+            .frame(width: width)
+    }
+
+    private func unit(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 10))
+            .foregroundStyle(.secondary)
+    }
+
+    private func balanceText(_ address: String) -> String {
+        guard let stat = addresses.stats[address] else { return "\u{2014}" }
+        return Fmt.sats(Int(stat.balanceSats.rounded()))
     }
 }

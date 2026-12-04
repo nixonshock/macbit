@@ -16,8 +16,21 @@ enum Prefs {
     static let refreshSeconds = "refreshSeconds"
     /// "menu" (status item only), "notch" (hover panel only), "both".
     static let displayMode = "displayMode"
+
+    // Notifications
     static let notifyNewBlock = "notifyNewBlock"
     static let notifyDifficulty = "notifyDifficulty"
+    static let priceMoveAlert = "priceMoveAlert"
+    static let priceMovePercent = "priceMovePercent"
+    static let addressAlert = "addressAlert"
+    static let watchedAddresses = "watchedAddresses"
+    static let feeDropAlert = "feeDropAlert"
+    static let feeDropTarget = "feeDropTarget"
+    static let highFeeAlert = "highFeeAlert"
+    static let highFeeThreshold = "highFeeThreshold"
+
+    // Notch news
+    static let newsInNotch = "newsInNotch"
 
     static func registerDefaults() {
         UserDefaults.standard.register(defaults: [
@@ -34,7 +47,15 @@ enum Prefs {
             refreshSeconds: 60,
             displayMode: "menu",
             notifyNewBlock: false,
-            notifyDifficulty: false
+            notifyDifficulty: false,
+            priceMoveAlert: false,
+            priceMovePercent: 3,
+            addressAlert: false,
+            feeDropAlert: false,
+            feeDropTarget: 1,
+            highFeeAlert: false,
+            highFeeThreshold: 50,
+            newsInNotch: true
         ])
     }
 }

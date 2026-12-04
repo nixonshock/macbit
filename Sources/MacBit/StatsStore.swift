@@ -20,16 +20,19 @@ struct Needs {
 
     static let all = Needs()
 
-    /// Only what the menu bar actually shows. Block height drives both the height
-    /// and the halving segments, so it stays; the rest are skipped until something
-    /// is displaying them. An open panel asks for everything.
-    static func forMenuBar(_ prefs: LabelPrefs) -> Needs {
+    /// Only what the menu bar actually shows — plus anything an alert needs, so a
+    /// fee alert keeps working with the fee segment switched off.
+    static func forMenuBar(_ prefs: LabelPrefs, defaults: UserDefaults = .standard) -> Needs {
         Needs(
-            block: prefs.showHeight || prefs.showHalving,
-            fees: prefs.showFee,
+            block: prefs.showHeight || prefs.showHalving
+                || defaults.bool(forKey: Prefs.notifyNewBlock)
+                || defaults.bool(forKey: Prefs.notifyDifficulty),
+            fees: prefs.showFee
+                || defaults.bool(forKey: Prefs.feeDropAlert)
+                || defaults.bool(forKey: Prefs.highFeeAlert),
             mempool: prefs.showMempool,
             difficulty: prefs.showDifficulty,
-            price: prefs.showPrice || prefs.showChange
+            price: prefs.showPrice || prefs.showChange || defaults.bool(forKey: Prefs.priceMoveAlert)
         )
     }
 }
@@ -53,6 +56,10 @@ final class StatsStore: ObservableObject {
     private var paused = false
     private var lastHeight: Int?
     private var lastDifficulty: Double?
+    private let priceHistory = PriceHistory()
+    private var lastPriceAlertAt: Date?
+    private var feeDropFired = false
+    private var highFeeFired = false
 
     init() {
         DispatchQueue.main.async { [weak self] in
@@ -135,10 +142,16 @@ final class StatsStore: ObservableObject {
             evaluateAlerts(block)
             self.block = block
         }
-        if let fees = snapshot.fees { self.fees = fees }
+        if let fees = snapshot.fees {
+            evaluateFeeAlerts(fees)
+            self.fees = fees
+        }
         if let mempool = snapshot.mempool { self.mempool = mempool }
         if let difficulty = snapshot.difficulty { self.difficulty = difficulty }
-        if let price = snapshot.price { self.price = price }
+        if let price = snapshot.price {
+            evaluatePriceAlert(price)
+            self.price = price
+        }
 
         if snapshot.failures.isEmpty {
             lastError = nil
@@ -178,6 +191,67 @@ final class StatsStore: ObservableObject {
         lastHeight = block.height
         if let difficulty = block.difficulty {
             lastDifficulty = difficulty
+        }
+    }
+
+    /// Price alerts compare against a sample from an hour ago and are rate limited
+    /// to one per 30 minutes, so a fast market cannot turn into a stream of
+    /// notifications.
+    private func evaluatePriceAlert(_ price: PriceSnapshot) {
+        priceHistory.record(price.fiatPerBtc)
+
+        let defaults = UserDefaults.standard
+        guard defaults.bool(forKey: Prefs.priceMoveAlert) else { return }
+        let threshold = defaults.double(forKey: Prefs.priceMovePercent)
+        guard threshold > 0, let change = priceHistory.changePerHour() else { return }
+        guard abs(change) >= threshold else { return }
+
+        if let last = lastPriceAlertAt, Date().timeIntervalSince(last) < 1800 { return }
+        lastPriceAlertAt = Date()
+
+        let arrow = change >= 0 ? "\u{25B2}" : "\u{25BC}"
+        let move = String(format: "%.1f", abs(change))
+        Alerts.shared.post(
+            title: "BTC \(arrow) \(move)% in 1 hour",
+            body: Fmt.fiatValue(price.fiatPerBtc, currency: price.currency)
+                + " \u{00B7} " + Fmt.satsPerFiat(price.fiatPerBtc, currency: price.currency)
+        )
+    }
+
+    /// Both fee alerts are edge-triggered: fire on the crossing, then stay quiet
+    /// until the condition clears, so a market parked on the threshold alerts once
+    /// instead of every refresh.
+    private func evaluateFeeAlerts(_ fees: FeeEstimates) {
+        let defaults = UserDefaults.standard
+
+        if defaults.bool(forKey: Prefs.feeDropAlert) {
+            let target = max(1, defaults.integer(forKey: Prefs.feeDropTarget))
+            if fees.fastestFee <= target {
+                if !feeDropFired {
+                    feeDropFired = true
+                    Alerts.shared.post(
+                        title: "Fees down to \(fees.fastestFee) sat/vB",
+                        body: "At or below your \(target) sat/vB target \u{2014} time to send."
+                    )
+                }
+            } else {
+                feeDropFired = false
+            }
+        }
+
+        if defaults.bool(forKey: Prefs.highFeeAlert) {
+            let threshold = max(1, defaults.integer(forKey: Prefs.highFeeThreshold))
+            if fees.fastestFee >= threshold {
+                if !highFeeFired {
+                    highFeeFired = true
+                    Alerts.shared.post(
+                        title: "Fee market hot: \(fees.fastestFee) sat/vB",
+                        body: "Above your \(threshold) sat/vB threshold."
+                    )
+                }
+            } else {
+                highFeeFired = false
+            }
         }
     }
 
