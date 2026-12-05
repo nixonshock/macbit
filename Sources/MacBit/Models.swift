@@ -40,6 +40,23 @@ struct MempoolStats: Decodable {
     let vsize: Double
 }
 
+/// One block's median fee from the past week. Only the median is kept: the week is
+/// used to answer "is today's rate cheap or dear", not to draw anything.
+struct FeeWeekPoint: Decodable {
+    let avgFee_50: Double
+}
+
+/// Where the live rate sits inside the past week.
+struct FeeContext {
+    let percentile: Double
+
+    var label: String {
+        if percentile < 25 { return "cheap" }
+        if percentile > 80 { return "dear" }
+        return "normal"
+    }
+}
+
 struct FeeRatePoint: Decodable {
     let timestamp: Double
     let avgFee_90: Double
@@ -111,6 +128,15 @@ enum Bitcoin {
     /// the three mempool.space priorities in low → high order.
     /// Prints a rate the way mempool.space does: whole satoshis once it rounds to
     /// one, one decimal below that.
+    /// Percentile of `current` among a week of per-block medians. Nil until there
+    /// are enough samples to mean anything.
+    static func feeContext(current: Double, week: [Double]) -> FeeContext? {
+        let sorted = week.filter { $0 > 0 }.sorted()
+        guard sorted.count >= 24 else { return nil }
+        let below = sorted.filter { $0 < current }.count
+        return FeeContext(percentile: Double(below) / Double(sorted.count) * 100)
+    }
+
     static func feeRate(_ value: Double) -> String {
         let clamped = max(value, 0)
         if clamped >= 10 || abs(clamped - clamped.rounded()) < 0.05 {

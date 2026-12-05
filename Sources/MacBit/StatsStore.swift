@@ -52,6 +52,11 @@ final class StatsStore: ObservableObject {
     /// Fee-rate series for the notch chart, mirrored from FeeHistory.
     @Published private(set) var feeSamples: [FeeSample] = []
     /// Price series for the notch chart, mirrored from PriceHistory.
+    /// "cheap / normal / dear" for the live rate, against the past week.
+    @Published private(set) var feeContext: FeeContext?
+    private var weeklyFees: [Double] = []
+    private var lastWeekFetch: Date?
+
     @Published private(set) var priceSamples: [PriceSample] = []
     /// Blocks found in the window, dotted onto the price line.
     @Published private(set) var blockMarkers: [BlockMarker] = []
@@ -124,6 +129,7 @@ final class StatsStore: ObservableObject {
         RunLoop.main.add(created, forMode: .common)
         timer = created
         tick()
+        refreshWeeklyFeesIfNeeded()
     }
 
     /// Screen asleep or session locked: stop the heartbeat entirely.
@@ -197,6 +203,7 @@ final class StatsStore: ObservableObject {
             evaluateFeeAlerts(fees)
             feeHistory.record(fees.fastest)
             self.fees = fees
+            feeContext = Bitcoin.feeContext(current: fees.fastest, week: weeklyFees)
         }
         if let mempool = snapshot.mempool { self.mempool = mempool }
         if let difficulty = snapshot.difficulty { self.difficulty = difficulty }
@@ -269,6 +276,27 @@ final class StatsStore: ObservableObject {
     /// Both fee alerts are edge-triggered: fire on the crossing, then stay quiet
     /// until the condition clears, so a market parked on the threshold alerts once
     /// instead of every refresh.
+    /// The week of medians behind the context label. One request per hour at most,
+    /// skipped entirely when the feature is off.
+    func refreshWeeklyFeesIfNeeded(force: Bool = false) {
+        guard UserDefaults.standard.bool(forKey: Prefs.feeContextOn) else {
+            weeklyFees = []
+            feeContext = nil
+            return
+        }
+        if !force, let last = lastWeekFetch, Date().timeIntervalSince(last) < 3600 { return }
+        lastWeekFetch = Date()
+        Task {
+            guard let week = try? await API.weeklyFeeMedians(), !week.isEmpty else { return }
+            await MainActor.run {
+                self.weeklyFees = week
+                if let fees = self.fees {
+                    self.feeContext = Bitcoin.feeContext(current: fees.fastest, week: week)
+                }
+            }
+        }
+    }
+
     private func evaluateFeeAlerts(_ fees: FeeEstimates) {
         let defaults = UserDefaults.standard
 

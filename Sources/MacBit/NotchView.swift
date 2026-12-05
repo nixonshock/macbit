@@ -96,7 +96,7 @@ struct NotchStats: View {
             HStack(spacing: 0) {
                 cell("BLOCK", blockValue, wide: true)
                 verticalDivider
-                cell("FEE", feeValue, wide: true)
+                cell(feeLabel, feeValue, wide: true)
                 verticalDivider
                 cell("PRICE", priceValue, wide: true)
             }
@@ -230,6 +230,12 @@ struct NotchStats: View {
             .fill(Color.white.opacity(0.09))
             .frame(width: 1, height: 30)
             .padding(.horizontal, 12)
+    }
+
+    /// "FEE" alone is a number with no meaning; the week tells you whether to act.
+    private var feeLabel: String {
+        guard let context = store.feeContext else { return "FEE" }
+        return "FEE \u{00B7} " + context.label.uppercased()
     }
 
     private func cell(_ label: String, _ value: String, wide: Bool) -> some View {

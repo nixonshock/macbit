@@ -91,6 +91,7 @@ struct Values {
     let price: PriceSnapshot?
     let mempool: MempoolStats?
     let difficulty: DifficultyAdjustment?
+    let feeContext: FeeContext?
     let satsMode: Bool
     let feeTier: String
     let feeDisplay: String
@@ -105,6 +106,7 @@ struct Values {
     ) {
         self.block = store.block
         self.fees = store.fees
+        self.feeContext = store.feeContext
         self.price = store.price
         self.mempool = store.mempool
         self.difficulty = store.difficulty
@@ -130,8 +132,12 @@ struct Values {
 
     var feeCaption: String? {
         guard let fees else { return nil }
-        return "next " + Bitcoin.feeRate(fees.fastest) + " \u{00B7} 30m " + Bitcoin.feeRate(fees.halfHour)
+        var text = "next " + Bitcoin.feeRate(fees.fastest) + " \u{00B7} 30m " + Bitcoin.feeRate(fees.halfHour)
             + " \u{00B7} 1h " + Bitcoin.feeRate(fees.hour) + " \u{00B7} econ " + Bitcoin.feeRate(fees.economy)
+        if let context = feeContext {
+            text += " \u{00B7} " + context.label + " for the week"
+        }
+        return text
     }
 
     // Price

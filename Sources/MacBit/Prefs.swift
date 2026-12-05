@@ -13,6 +13,8 @@ enum Prefs {
     static let feeTier = "feeTier"
     /// "fastest" (one tier) or "all" (low / med / high from mempool.space).
     static let feeDisplay = "feeDisplay"
+    /// Show whether the current fee is cheap or dear against the past week.
+    static let feeContextOn = "feeContextOn"
     static let currency = "currency"
     static let satsMode = "satsMode"
     static let refreshSeconds = "refreshSeconds"
@@ -56,6 +58,7 @@ enum Prefs {
             showMempool: false,
             feeTier: "fastest",
             feeDisplay: "fastest",
+            feeContextOn: true,
             currency: "USD",
             satsMode: false,
             refreshSeconds: 60,

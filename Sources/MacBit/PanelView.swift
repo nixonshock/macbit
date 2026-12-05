@@ -155,6 +155,7 @@ struct SettingsContent: View {
 
     @AppStorage(Prefs.feeTier) private var feeTier: String = "fastest"
     @AppStorage(Prefs.feeDisplay) private var feeDisplay: String = "fastest"
+    @AppStorage(Prefs.feeContextOn) private var feeContextOn: Bool = true
     @AppStorage(Prefs.currency) private var currency: String = "USD"
     @AppStorage(Prefs.satsMode) private var satsMode: Bool = false
     @AppStorage(Prefs.refreshSeconds) private var refreshSeconds: Int = 60
@@ -228,6 +229,9 @@ struct SettingsContent: View {
         }
         .onChange(of: highFeeAlert) { value in
             if value { alerts.request(); store.refresh(scope: .all) }
+        }
+        .onChange(of: feeContextOn) { _ in
+            store.refreshWeeklyFeesIfNeeded(force: true)
         }
         .onChange(of: confirmAlert) { _ in
             addresses.startIfNeeded()
@@ -404,6 +408,8 @@ struct SettingsContent: View {
                 .labelsHidden()
                 .frame(width: 130)
             }
+
+            CheckToggle(title: "Fee context (past week)", isOn: $feeContextOn)
 
             settingRow("Fee tier") {
                 Picker("", selection: $feeTier) {

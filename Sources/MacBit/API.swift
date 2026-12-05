@@ -106,6 +106,13 @@ enum API {
         try await decode("https://mempool.space/api/v1/mining/blocks/fee-rates/\(period)", as: [FeeRatePoint].self)
     }
 
+    /// Per-block median fee for the past week (~107 KB). Fetched at most once an
+    /// hour and only for context, never for the live rate.
+    static func weeklyFeeMedians() async throws -> [Double] {
+        let points = try await decode("https://mempool.space/api/v1/mining/blocks/fee-rates/1w", as: [FeeWeekPoint].self)
+        return points.map { $0.avgFee_50 }
+    }
+
     // MARK: - Price
 
     private struct CoinGeckoQuote: Decodable {
