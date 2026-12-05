@@ -145,6 +145,11 @@ struct SettingsContent: View {
     @AppStorage(Prefs.notifyDifficulty) private var notifyDifficulty: Bool = false
     @AppStorage(Prefs.priceMoveAlert) private var priceMoveAlert: Bool = false
     @AppStorage(Prefs.priceMovePercent) private var priceMovePercent: Int = 3
+    @AppStorage(Prefs.priceAboveAlert) private var priceAboveAlert: Bool = false
+    @AppStorage(Prefs.priceAboveTarget) private var priceAboveTarget: Int = 120_000
+    @AppStorage(Prefs.priceBelowAlert) private var priceBelowAlert: Bool = false
+    @AppStorage(Prefs.priceBelowTarget) private var priceBelowTarget: Int = 80_000
+    @AppStorage(Prefs.alertCooldown) private var alertCooldown: Int = 120
     @AppStorage(Prefs.addressAlert) private var addressAlert: Bool = false
     @AppStorage(Prefs.confirmAlert) private var confirmAlert: Bool = true
     @AppStorage(Prefs.feeDropAlert) private var feeDropAlert: Bool = false
@@ -230,6 +235,12 @@ struct SettingsContent: View {
         .onChange(of: highFeeAlert) { value in
             if value { alerts.request(); store.refresh(scope: .all) }
         }
+        .onChange(of: priceAboveAlert) { value in
+            if value { alerts.request(); store.refresh(scope: .all) }
+        }
+        .onChange(of: priceBelowAlert) { value in
+            if value { alerts.request(); store.refresh(scope: .all) }
+        }
         .onChange(of: feeContextOn) { _ in
             store.refreshWeeklyFeesIfNeeded(force: true)
         }
@@ -300,6 +311,21 @@ struct SettingsContent: View {
                 eventRow("Price move", isOn: $priceMoveAlert) {
                     numberField($priceMovePercent, width: 28)
                     unit("% / hour")
+                }
+                eventRow("Price above", isOn: $priceAboveAlert) {
+                    numberField($priceAboveTarget, width: 66)
+                    unit(currency)
+                }
+                eventRow("Price below", isOn: $priceBelowAlert) {
+                    numberField($priceBelowTarget, width: 66)
+                    unit(currency)
+                }
+                HStack(spacing: 6) {
+                    Text("Repeat no faster than")
+                        .font(Theme.rowLabel)
+                    Spacer(minLength: 2)
+                    numberField($alertCooldown, width: 38)
+                    unit("min")
                 }
                 eventRow("Fee dropped to", isOn: $feeDropAlert) {
                     numberField($feeDropTarget, width: 30)

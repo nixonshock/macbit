@@ -30,6 +30,13 @@ enum Prefs {
     static let notifyDifficulty = "notifyDifficulty"
     static let priceMoveAlert = "priceMoveAlert"
     static let priceMovePercent = "priceMovePercent"
+    /// Absolute targets: fire on a crossing, one notification per crossing.
+    static let priceAboveAlert = "priceAboveAlert"
+    static let priceAboveTarget = "priceAboveTarget"
+    static let priceBelowAlert = "priceBelowAlert"
+    static let priceBelowTarget = "priceBelowTarget"
+    /// Minimum minutes between two notifications from the same rule.
+    static let alertCooldown = "alertCooldown"
     static let addressAlert = "addressAlert"
     /// Second alert for an address: when a pending transaction confirms.
     static let confirmAlert = "confirmAlert"
@@ -68,6 +75,11 @@ enum Prefs {
             notifyDifficulty: false,
             priceMoveAlert: false,
             priceMovePercent: 3,
+            priceAboveAlert: false,
+            priceAboveTarget: 120_000,
+            priceBelowAlert: false,
+            priceBelowTarget: 80_000,
+            alertCooldown: 120,
             addressAlert: false,
             confirmAlert: true,
             feeDropAlert: false,

@@ -32,7 +32,10 @@ struct Needs {
                 || defaults.bool(forKey: Prefs.highFeeAlert),
             mempool: prefs.showMempool,
             difficulty: prefs.showDifficulty,
-            price: prefs.showPrice || prefs.showChange || defaults.bool(forKey: Prefs.priceMoveAlert)
+            price: prefs.showPrice || prefs.showChange
+                || defaults.bool(forKey: Prefs.priceMoveAlert)
+                || defaults.bool(forKey: Prefs.priceAboveAlert)
+                || defaults.bool(forKey: Prefs.priceBelowAlert)
         )
     }
 }
@@ -71,6 +74,12 @@ final class StatsStore: ObservableObject {
     private let feeHistory = FeeHistory()
     private let blockStore = BlockMarkers()
     private var lastPriceAlertAt: Date?
+    private var lastAboveFire: Date?
+    private var lastBelowFire: Date?
+    /// Edge triggers: a target fires once on the crossing and re-arms only after the
+    /// price comes back to the other side.
+    private var aboveArmed = true
+    private var belowArmed = true
     private var feeDropFired = false
     private var highFeeFired = false
 
@@ -256,6 +265,8 @@ final class StatsStore: ObservableObject {
         priceHistory.record(price.fiatPerBtc, currency: price.currency)
 
         let defaults = UserDefaults.standard
+        evaluatePriceTargets(price, defaults: defaults)
+
         guard defaults.bool(forKey: Prefs.priceMoveAlert) else { return }
         let threshold = defaults.double(forKey: Prefs.priceMovePercent)
         guard threshold > 0, let change = priceHistory.changePerHour() else { return }
@@ -276,6 +287,52 @@ final class StatsStore: ObservableObject {
     /// Both fee alerts are edge-triggered: fire on the crossing, then stay quiet
     /// until the condition clears, so a market parked on the threshold alerts once
     /// instead of every refresh.
+    private func evaluatePriceTargets(_ price: PriceSnapshot, defaults: UserDefaults) {
+        let value = price.fiatPerBtc
+        let cooldown = max(defaults.double(forKey: Prefs.alertCooldown), 0) * 60
+
+        if defaults.bool(forKey: Prefs.priceAboveAlert) {
+            let target = defaults.double(forKey: Prefs.priceAboveTarget)
+            if target > 0 {
+                if value >= target {
+                    if aboveArmed, cooled(lastAboveFire, cooldown) {
+                        lastAboveFire = Date()
+                        Alerts.shared.post(
+                            title: "BTC above " + Fmt.fiatValue(target, currency: price.currency),
+                            body: Fmt.fiatValue(value, currency: price.currency)
+                        )
+                    }
+                    aboveArmed = false
+                } else {
+                    aboveArmed = true
+                }
+            }
+        }
+
+        if defaults.bool(forKey: Prefs.priceBelowAlert) {
+            let target = defaults.double(forKey: Prefs.priceBelowTarget)
+            if target > 0 {
+                if value <= target {
+                    if belowArmed, cooled(lastBelowFire, cooldown) {
+                        lastBelowFire = Date()
+                        Alerts.shared.post(
+                            title: "BTC below " + Fmt.fiatValue(target, currency: price.currency),
+                            body: Fmt.fiatValue(value, currency: price.currency)
+                        )
+                    }
+                    belowArmed = false
+                } else {
+                    belowArmed = true
+                }
+            }
+        }
+    }
+
+    private func cooled(_ last: Date?, _ seconds: Double) -> Bool {
+        guard let last else { return true }
+        return Date().timeIntervalSince(last) >= seconds
+    }
+
     /// The week of medians behind the context label. One request per hour at most,
     /// skipped entirely when the feature is off.
     func refreshWeeklyFeesIfNeeded(force: Bool = false) {
