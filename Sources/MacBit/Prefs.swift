@@ -27,6 +27,8 @@ enum Prefs {
     static let priceMoveAlert = "priceMoveAlert"
     static let priceMovePercent = "priceMovePercent"
     static let addressAlert = "addressAlert"
+    /// Second alert for an address: when a pending transaction confirms.
+    static let confirmAlert = "confirmAlert"
     static let watchedAddresses = "watchedAddresses"
     static let feeDropAlert = "feeDropAlert"
     static let feeDropTarget = "feeDropTarget"
@@ -62,6 +64,7 @@ enum Prefs {
             priceMoveAlert: false,
             priceMovePercent: 3,
             addressAlert: false,
+            confirmAlert: true,
             feeDropAlert: false,
             feeDropTarget: 1,
             highFeeAlert: false,

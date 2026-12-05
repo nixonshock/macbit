@@ -73,6 +73,12 @@ enum API {
         try await decode("https://mempool.space/api/address/\(address)", as: AddressStats.self)
     }
 
+    /// The 50 most recent transactions for an address. Worth ~90 KB, so it is only
+    /// requested when a confirmation is detected, never on the polling timer.
+    static func addressTransactions(_ address: String) async throws -> [AddressTx] {
+        try await decode("https://mempool.space/api/address/\(address)/txs", as: [AddressTx].self)
+    }
+
     /// One point per block (~10 minutes) for the last 24 hours, with fee rates at
     /// percentiles. `avgFee_90` is the fast lane without the single-transaction
     /// outliers that live in avgFee_100.

@@ -32,6 +32,41 @@ struct AddressStats: Decodable {
     }
 }
 
+/// Just enough of a transaction to name the block it landed in and how much it
+/// moved for the watched address.
+struct AddressTx: Decodable {
+    struct Status: Decodable {
+        let confirmed: Bool
+        let block_height: Int?
+    }
+
+    struct Transfer: Decodable {
+        let value: Int?
+        let scriptpubkey_address: String?
+    }
+
+    struct Input: Decodable {
+        let prevout: Transfer?
+    }
+
+    let txid: String
+    let status: Status
+    let vin: [Input]
+    let vout: [Transfer]
+
+    /// Net sats this transaction moved for `address` — positive when received.
+    func net(for address: String) -> Int {
+        var total = 0
+        for input in vin where input.prevout?.scriptpubkey_address == address {
+            total -= input.prevout?.value ?? 0
+        }
+        for output in vout where output.scriptpubkey_address == address {
+            total += output.value ?? 0
+        }
+        return total
+    }
+}
+
 final class AddressDraft: ObservableObject {
     @Published var address = ""
     @Published var label = ""
@@ -46,6 +81,10 @@ final class AddressStore: ObservableObject {
     @Published private(set) var lastError: String?
 
     private var lastTxCount: [String: Int] = [:]
+    /// Chain-only count, so a confirmation can be told apart from a new broadcast:
+    /// a confirmation moves a transaction from the mempool ledger to the chain one
+    /// while the total stays put.
+    private var lastChainTxCount: [String: Int] = [:]
     private var lastBalance: [String: Double] = [:]
     private var timer: Timer?
 
@@ -71,6 +110,7 @@ final class AddressStore: ObservableObject {
         addresses.removeAll { $0.address == address }
         stats[address] = nil
         lastTxCount[address] = nil
+        lastChainTxCount[address] = nil
         lastBalance[address] = nil
         save()
         startIfNeeded()
@@ -85,7 +125,9 @@ final class AddressStore: ObservableObject {
 
     /// Only runs while there is something to watch and the alert is on.
     func startIfNeeded() {
-        let wanted = !addresses.isEmpty && UserDefaults.standard.bool(forKey: Prefs.addressAlert)
+        let wantsAny = UserDefaults.standard.bool(forKey: Prefs.addressAlert)
+            || UserDefaults.standard.bool(forKey: Prefs.confirmAlert)
+        let wanted = !addresses.isEmpty && wantsAny
         if wanted {
             if timer == nil { start() }
         } else {
@@ -129,6 +171,8 @@ final class AddressStore: ObservableObject {
 
     private func apply(_ updated: [String: AddressStats], failures: Int, list: [WatchedAddress]) {
         let wantsAlerts = UserDefaults.standard.bool(forKey: Prefs.addressAlert)
+        let wantsConfirmations = UserDefaults.standard.bool(forKey: Prefs.confirmAlert)
+        var confirmed: [(address: String, label: String)] = []
 
         for (address, stat) in updated {
             if let previous = lastTxCount[address], stat.txCount > previous, wantsAlerts {
@@ -146,12 +190,48 @@ final class AddressStore: ObservableObject {
                 }
                 Alerts.shared.post(title: label, body: body)
             }
+            if let previousChain = lastChainTxCount[address],
+               stat.chain_stats.tx_count > previousChain,
+               wantsConfirmations {
+                let label = list.first(where: { $0.address == address })?.label ?? AddressStore.short(address)
+                confirmed.append((address, label))
+            }
+
             lastTxCount[address] = stat.txCount
+            lastChainTxCount[address] = stat.chain_stats.tx_count
             lastBalance[address] = stat.balanceSats
         }
 
         stats.merge(updated) { _, new in new }
         lastError = failures > 0 ? "Couldn't refresh \(failures) address(es)." : nil
+
+        if !confirmed.isEmpty {
+            Task { await self.reportConfirmations(confirmed) }
+        }
+    }
+
+    /// Names the block a fresh confirmation landed in. Runs only when the chain
+    /// count for an address actually grew, so the 90 KB transaction list is not
+    /// part of the 60 second poll.
+    private func reportConfirmations(_ targets: [(address: String, label: String)]) async {
+        for target in targets {
+            guard let txs = try? await API.addressTransactions(target.address) else { continue }
+            let mined = txs.compactMap { tx -> (height: Int, net: Int)? in
+                guard tx.status.confirmed, let height = tx.status.block_height else { return nil }
+                return (height, tx.net(for: target.address))
+            }
+            guard let tip = mined.map({ $0.height }).max() else { continue }
+            let landed = mined.filter { $0.height == tip }
+                .sorted { abs($0.net) > abs($1.net) }
+                .prefix(3)
+
+            for tx in landed {
+                Alerts.shared.post(
+                    title: "Transaction Confirmation",
+                    body: "Confirmed in block " + Fmt.grouped(tx.height) + " \u{00B7} " + Fmt.sats(tx.net)
+                )
+            }
+        }
     }
 
     // MARK: - Persistence

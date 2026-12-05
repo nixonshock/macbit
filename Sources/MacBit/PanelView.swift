@@ -144,6 +144,7 @@ struct SettingsContent: View {
     @AppStorage(Prefs.priceMoveAlert) private var priceMoveAlert: Bool = false
     @AppStorage(Prefs.priceMovePercent) private var priceMovePercent: Int = 3
     @AppStorage(Prefs.addressAlert) private var addressAlert: Bool = false
+    @AppStorage(Prefs.confirmAlert) private var confirmAlert: Bool = true
     @AppStorage(Prefs.feeDropAlert) private var feeDropAlert: Bool = false
     @AppStorage(Prefs.feeDropTarget) private var feeDropTarget: Int = 1
     @AppStorage(Prefs.highFeeAlert) private var highFeeAlert: Bool = false
@@ -212,6 +213,9 @@ struct SettingsContent: View {
         }
         .onChange(of: highFeeAlert) { value in
             if value { alerts.request(); store.refresh(scope: .all) }
+        }
+        .onChange(of: confirmAlert) { _ in
+            addresses.startIfNeeded()
         }
         .onChange(of: addressAlert) { value in
             if value { alerts.request() }
@@ -287,6 +291,9 @@ struct SettingsContent: View {
                     unit("sat/vB")
                 }
                 eventRow("Address activity", isOn: $addressAlert) {
+                    EmptyView()
+                }
+                eventRow("Confirmed in block", isOn: $confirmAlert) {
                     EmptyView()
                 }
             }
