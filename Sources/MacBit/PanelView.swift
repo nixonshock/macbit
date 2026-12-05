@@ -76,6 +76,10 @@ struct StatRow: View {
     let label: String
     let value: String
     let caption: String?
+    /// A short, coloured qualifier next to the value — "cheap", "dear".
+    var badge: String? = nil
+    var badgeColor: Color = .secondary
+    var badgeHelp: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -87,6 +91,15 @@ struct StatRow: View {
                 Text(value)
                     .font(Theme.rowValue)
                     .monospacedDigit()
+                if let badge {
+                    Text(badge)
+                        .font(Theme.micro)
+                        .foregroundStyle(badgeColor)
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 1)
+                        .background(badgeColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 3))
+                        .help(badgeHelp ?? badge)
+                }
             }
             if let caption = caption, !caption.isEmpty {
                 Text(caption)
@@ -101,6 +114,21 @@ struct StatRow: View {
 struct StatsContent: View {
     @ObservedObject var store: StatsStore
     @AppStorage(Prefs.satsMode) private var satsMode: Bool = false
+
+    /// Cheap is good news for a sender, dear is bad: green and amber, everything in
+    /// between stays quiet grey so the colour keeps meaning something.
+    private func contextColor(_ context: FeeContext?) -> Color {
+        switch context?.label {
+        case "cheap": return .green
+        case "dear": return .orange
+        default: return .secondary
+        }
+    }
+
+    private var feeContextHelp: String? {
+        guard let context = store.feeContext else { return nil }
+        return "At the " + String(Int(context.percentile.rounded())) + "th percentile of the past week's blocks"
+    }
     @AppStorage(Prefs.feeTier) private var feeTier: String = "fastest"
     @AppStorage(Prefs.feeDisplay) private var feeDisplay: String = "fastest"
 
@@ -112,7 +140,14 @@ struct StatsContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.rowSpacing) {
             StatRow(label: "Block", value: values.blockText, caption: values.blockCaption)
-            StatRow(label: "Fee", value: values.feeText, caption: values.feeCaption)
+            StatRow(
+                label: "Fee",
+                value: values.feeText,
+                caption: values.feeCaption,
+                badge: values.feeContext?.label,
+                badgeColor: contextColor(values.feeContext),
+                badgeHelp: feeContextHelp
+            )
             StatRow(label: "Price", value: values.priceText, caption: values.priceCaption)
             StatRow(label: "Halving", value: values.halvingDays, caption: values.halvingCaption)
             StatRow(label: "Mempool", value: values.mempoolFull, caption: values.mempoolCaption)

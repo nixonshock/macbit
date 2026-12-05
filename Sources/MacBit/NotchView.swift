@@ -96,7 +96,7 @@ struct NotchStats: View {
             HStack(spacing: 0) {
                 cell("BLOCK", blockValue, wide: true)
                 verticalDivider
-                cell(feeLabel, feeValue, wide: true)
+                cell(feeLabel, feeValue, wide: true, labelColor: feeLabelColor)
                 verticalDivider
                 cell("PRICE", priceValue, wide: true)
             }
@@ -232,17 +232,25 @@ struct NotchStats: View {
             .padding(.horizontal, 12)
     }
 
+    private var feeLabelColor: Color {
+        switch store.feeContext?.label {
+        case "cheap": return .green
+        case "dear": return .orange
+        default: return .secondary
+        }
+    }
+
     /// "FEE" alone is a number with no meaning; the week tells you whether to act.
     private var feeLabel: String {
         guard let context = store.feeContext else { return "FEE" }
         return "FEE \u{00B7} " + context.label.uppercased()
     }
 
-    private func cell(_ label: String, _ value: String, wide: Bool) -> some View {
+    private func cell(_ label: String, _ value: String, wide: Bool, labelColor: Color = .secondary) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label)
                 .font(Theme.heroLabel)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(labelColor)
                 .lineLimit(1)
             Text(value)
                 .font(Theme.hero)
