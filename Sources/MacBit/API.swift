@@ -142,19 +142,31 @@ enum API {
         }
     }
 
+    private static func coinGeckoQuote(_ url: String, lower: String, currency: String) async -> PriceSnapshot? {
+        guard let quote = try? await decode(url, as: CoinGeckoQuote.self),
+              let value = quote.bitcoin[lower], value > 0 else { return nil }
+        return PriceSnapshot(
+            fiatPerBtc: value,
+            change24h: quote.bitcoin[lower + "_24h_change"],
+            currency: currency,
+            source: "CoinGecko"
+        )
+    }
+
     static func price(currency: String) async throws -> PriceSnapshot {
         let lower = currency.lowercased()
         let list = Currencies.codes.map { $0.lowercased() }.joined(separator: ",")
         let url = "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=\(list)&include_24hr_change=true"
 
-        if let quote = try? await decode(url, as: CoinGeckoQuote.self),
-           let value = quote.bitcoin[lower], value > 0 {
-            return PriceSnapshot(
-                fiatPerBtc: value,
-                change24h: quote.bitcoin[lower + "_24h_change"],
-                currency: currency,
-                source: "CoinGecko"
-            )
+        if let quote = await coinGeckoQuote(url, lower: lower, currency: currency) {
+            return quote
+        }
+        // CoinGecko rate limits in bursts; a single retry clears most of them. Without
+        // it the app fell back to mempool.space, which has no 24h figure, and a
+        // switched-on "24h change" segment silently vanished.
+        try? await Task.sleep(nanoseconds: 1_500_000_000)
+        if let quote = await coinGeckoQuote(url, lower: lower, currency: currency) {
+            return quote
         }
 
         // Fallback: mempool.space price feed. No 24h change, no MYR/SGD.

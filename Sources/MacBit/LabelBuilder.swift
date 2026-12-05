@@ -183,7 +183,10 @@ enum LabelBuilder {
             return Fmt.fiatValue(price.fiatPerBtc, currency: price.currency)
 
         case .change:
-            guard let price = store.price, let change = price.change24h else { return nil }
+            // Enabled but unknown shows a dash rather than nothing: a segment that
+            // silently disappears looks like the switch is broken.
+            guard let price = store.price else { return "\u{2014}" }
+            guard let change = price.change24h else { return "\u{2014}" }
             return Fmt.percent(change)
 
         case .halving:

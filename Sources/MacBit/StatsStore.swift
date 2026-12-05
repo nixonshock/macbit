@@ -219,8 +219,9 @@ final class StatsStore: ObservableObject {
         // Price first: the new-block notification quotes the price at the block,
         // and a stale or nil price would drop it from the title.
         if let price = snapshot.price {
-            evaluatePriceAlert(price)
-            self.price = price
+            let resolved = resolveChange(price)
+            evaluatePriceAlert(resolved)
+            self.price = resolved
         }
         if let block = snapshot.block {
             evaluateAlerts(block)
@@ -307,6 +308,28 @@ final class StatsStore: ObservableObject {
     /// Both fee alerts are edge-triggered: fire on the crossing, then stay quiet
     /// until the condition clears, so a market parked on the threshold alerts once
     /// instead of every refresh.
+    /// Keep the 24h change on screen. When CoinGecko rate limits, the fallback feed
+    /// carries no 24h figure at all — remembering the last good one is better than
+    /// letting a switched-on segment disappear without explanation.
+    private func resolveChange(_ price: PriceSnapshot) -> PriceSnapshot {
+        let defaults = UserDefaults.standard
+        let key = "lastGoodChange_" + price.currency
+        if let change = price.change24h {
+            defaults.set(change, forKey: key)
+            defaults.set(Date(), forKey: key + "_at")
+            return price
+        }
+        guard let stamp = defaults.object(forKey: key + "_at") as? Date,
+              Date().timeIntervalSince(stamp) < 6 * 3600,
+              defaults.object(forKey: key) != nil else { return price }
+        return PriceSnapshot(
+            fiatPerBtc: price.fiatPerBtc,
+            change24h: defaults.double(forKey: key),
+            currency: price.currency,
+            source: price.source
+        )
+    }
+
     private func evaluatePriceTargets(_ price: PriceSnapshot, defaults: UserDefaults) {
         let value = price.fiatPerBtc
         let cooldown = max(defaults.double(forKey: Prefs.alertCooldown), 0) * 60
