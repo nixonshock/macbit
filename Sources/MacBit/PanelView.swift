@@ -137,6 +137,7 @@ struct SettingsContent: View {
     var width: CGFloat
     @ObservedObject private var alerts = Alerts.shared
     @StateObject private var draft = AddressDraft()
+    @StateObject private var launch = LaunchAtLogin()
 
     @AppStorage(Prefs.notifyNewBlock) private var notifyNewBlock: Bool = false
     @AppStorage(Prefs.notifyDifficulty) private var notifyDifficulty: Bool = false
@@ -196,6 +197,7 @@ struct SettingsContent: View {
             content
         }
         .frame(width: width, height: 470)
+        .onAppear { launch.refresh() }
         .onChange(of: notifyNewBlock) { value in
             if value { alerts.request() }
         }
@@ -410,6 +412,27 @@ struct SettingsContent: View {
             }
 
             CheckToggle(title: "Price shown in sats per \(currency)", isOn: $satsMode)
+
+            Divider()
+
+            SectionHeader(text: "STARTUP")
+
+            CheckToggle(title: "Launch at login", isOn: Binding(
+                get: { launch.enabled },
+                set: { launch.set($0) }
+            ))
+
+            if let error = launch.error {
+                Text(error)
+                    .font(Theme.micro)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text("Registers MacBit as a login item, so it starts with macOS. The switch mirrors System Settings \u{203A} General \u{203A} Login Items.")
+                    .font(Theme.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(.horizontal, Theme.insetWide)
         .padding(.vertical, 12)
