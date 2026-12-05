@@ -43,6 +43,8 @@ enum Prefs {
     /// One notification per new headline. Off by default: the feed posts often
     /// enough that this buries the alerts that matter. Capped in NewsStore.
     static let newsAlert = "newsAlert"
+    /// Banners allowed per hour before headline notifications go quiet. 0 = no limit.
+    static let newsAlertPerHour = "newsAlertPerHour"
     static let watchedAddresses = "watchedAddresses"
     static let feeDropAlert = "feeDropAlert"
     static let feeDropTarget = "feeDropTarget"
@@ -86,6 +88,7 @@ enum Prefs {
             addressAlert: false,
             confirmAlert: true,
             newsAlert: false,
+            newsAlertPerHour: 3,
             feeDropAlert: false,
             feeDropTarget: 1,
             highFeeAlert: false,

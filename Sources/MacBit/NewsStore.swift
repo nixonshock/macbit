@@ -34,7 +34,6 @@ final class NewsStore: ObservableObject {
     private var manualUntil: Date?
     /// Timestamps of headline notifications in the last hour, the flood guard.
     private var notifiedAt: [Date] = []
-    private static let alertsPerHour = 3
 
     init() {
         load()
@@ -158,16 +157,20 @@ final class NewsStore: ObservableObject {
         }
     }
 
-    /// One banner per headline, only when the user asked for it, and never more than
-    /// three an hour — a news feed must not be able to bury a funding alert.
+    /// One banner per headline, only when the user asked for it. The hourly ceiling is
+    /// theirs to set (0 = as many as arrive), because how much news is too much news
+    /// is a preference, not a fact.
     private func announce(_ arrived: [Headline], firstFill: Bool) {
-        guard UserDefaults.standard.bool(forKey: Prefs.newsAlert) else { return }
-        // A cold start is not news: filling an empty list would fire ten banners.
+        let defaults = UserDefaults.standard
+        guard defaults.bool(forKey: Prefs.newsAlert) else { return }
+        // A cold start is not news: filling an empty list would otherwise fire ten
+        // banners the moment the app opens.
         guard !firstFill else { return }
 
         let cutoff = Date().addingTimeInterval(-3600)
         notifiedAt = notifiedAt.filter { $0 > cutoff }
-        var room = NewsStore.alertsPerHour - notifiedAt.count
+        let limit = defaults.integer(forKey: Prefs.newsAlertPerHour)
+        var room = limit > 0 ? limit - notifiedAt.count : Int.max
         guard room > 0 else { return }
 
         for headline in arrived.sorted(by: { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }) {

@@ -188,6 +188,7 @@ struct SettingsContent: View {
     @AppStorage(Prefs.addressAlert) private var addressAlert: Bool = false
     @AppStorage(Prefs.confirmAlert) private var confirmAlert: Bool = true
     @AppStorage(Prefs.newsAlert) private var newsAlert: Bool = false
+    @AppStorage(Prefs.newsAlertPerHour) private var newsAlertPerHour: Int = 3
     @AppStorage(Prefs.feeDropAlert) private var feeDropAlert: Bool = false
     @AppStorage(Prefs.feeDropTarget) private var feeDropTarget: Int = 1
     @AppStorage(Prefs.highFeeAlert) private var highFeeAlert: Bool = false
@@ -381,9 +382,10 @@ struct SettingsContent: View {
                     EmptyView()
                 }
                 eventRow("New headline", isOn: $newsAlert) {
-                    EmptyView()
+                    numberField($newsAlertPerHour, width: 34)
+                    unit("per hour")
                 }
-                Text("One banner per article, at most 3 an hour. Off by default: the feed posts often enough to bury a price or wallet alert.")
+                Text("One banner per new article. Set the hourly ceiling to taste \u{2014} 0 means no ceiling.")
                     .font(Theme.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
