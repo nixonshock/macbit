@@ -151,46 +151,44 @@ struct SettingsContent: View {
     @AppStorage(Prefs.highFeeThreshold) private var highFeeThreshold: Int = 50
     @AppStorage(Prefs.newsInNotch) private var newsInNotch: Bool = true
 
-    @AppStorage(Prefs.showHeight) private var showHeight: Bool = true
-    @AppStorage(Prefs.showFee) private var showFee: Bool = true
-    @AppStorage(Prefs.showPrice) private var showPrice: Bool = true
-    @AppStorage(Prefs.showChange) private var showChange: Bool = false
-    @AppStorage(Prefs.showHalving) private var showHalving: Bool = true
-    @AppStorage(Prefs.showDifficulty) private var showDifficulty: Bool = false
-    @AppStorage(Prefs.showMempool) private var showMempool: Bool = false
     @AppStorage(Prefs.feeTier) private var feeTier: String = "fastest"
     @AppStorage(Prefs.feeDisplay) private var feeDisplay: String = "fastest"
     @AppStorage(Prefs.currency) private var currency: String = "USD"
     @AppStorage(Prefs.satsMode) private var satsMode: Bool = false
     @AppStorage(Prefs.refreshSeconds) private var refreshSeconds: Int = 60
     @AppStorage(Prefs.displayMode) private var displayMode: String = "notch"
-    @AppStorage(Prefs.menuOrder) private var menuOrder: String = MenuSegment.encode(MenuSegment.defaultOrder)
+    /// Order and visibility read from one stored string, so every row is a view of
+    /// the same value instead of a separate boolean that can drift.
+    @AppStorage(Prefs.menuLayout) private var menuLayout: String = ""
 
-    private var order: [MenuSegment] {
-        MenuSegment.ordered(from: menuOrder)
+    private var entries: [MenuEntry] {
+        MenuLayout.decode(
+            menuLayout.isEmpty ? nil : menuLayout,
+            legacy: { UserDefaults.standard.bool(forKey: $0.prefKey) }
+        )
     }
 
-    /// Each segment keeps its own @AppStorage boolean; this maps a row to the right
-    /// one so a dynamic, reorderable list still writes through the same keys.
-    private func toggleBinding(_ segment: MenuSegment) -> Binding<Bool> {
-        switch segment {
-        case .height: return $showHeight
-        case .fee: return $showFee
-        case .price: return $showPrice
-        case .change: return $showChange
-        case .halving: return $showHalving
-        case .difficulty: return $showDifficulty
-        case .mempool: return $showMempool
-        }
+    private func rowBinding(_ entry: MenuEntry) -> Binding<Bool> {
+        Binding(
+            get: { entries.first(where: { $0.segment == entry.segment })?.isOn ?? entry.isOn },
+            set: { setShown(entry.segment, $0) }
+        )
+    }
+
+    private func setShown(_ segment: MenuSegment, _ on: Bool) {
+        var list = entries
+        guard let index = list.firstIndex(where: { $0.segment == segment }) else { return }
+        list[index].isOn = on
+        menuLayout = MenuLayout.encode(list)
     }
 
     private func move(_ segment: MenuSegment, by offset: Int) {
-        var list = order
-        guard let index = list.firstIndex(of: segment) else { return }
+        var list = entries
+        guard let index = list.firstIndex(where: { $0.segment == segment }) else { return }
         let target = index + offset
         guard target >= 0, target < list.count else { return }
         list.swapAt(index, target)
-        menuOrder = MenuSegment.encode(list)
+        menuLayout = MenuLayout.encode(list)
     }
 
     var body: some View {
@@ -198,7 +196,12 @@ struct SettingsContent: View {
             content
         }
         .frame(width: width, height: 470)
-        .onAppear { launch.refresh() }
+        .onAppear {
+            launch.refresh()
+            // First run after the switch to a single layout key: adopt whatever the
+            // old booleans said, once.
+            if menuLayout.isEmpty { menuLayout = MenuLayout.encode(entries) }
+        }
         .onChange(of: notifyNewBlock) { value in
             if value { alerts.request() }
         }
@@ -245,24 +248,24 @@ struct SettingsContent: View {
             SectionHeader(text: "MENU BAR ITEMS")
 
             VStack(alignment: .leading, spacing: 5) {
-                ForEach(order) { segment in
+                ForEach(entries) { entry in
                     HStack(spacing: 6) {
-                        Toggle("", isOn: toggleBinding(segment))
+                        Toggle("", isOn: rowBinding(entry))
                             .toggleStyle(.checkbox)
                             .labelsHidden()
-                        Text(segment.title)
+                        Text(entry.segment.title)
                             .font(Theme.body)
                             .contentShape(Rectangle())
-                            .onTapGesture { toggleBinding(segment).wrappedValue.toggle() }
+                            .onTapGesture { setShown(entry.segment, !entry.isOn) }
                         Spacer(minLength: 4)
                         IconButton(symbol: "chevron.up", help: "Move left", size: 11) {
-                            move(segment, by: -1)
+                            move(entry.segment, by: -1)
                         }
-                        .disabled(order.first == segment)
+                        .disabled(entries.first?.segment == entry.segment)
                         IconButton(symbol: "chevron.down", help: "Move right", size: 11) {
-                            move(segment, by: 1)
+                            move(entry.segment, by: 1)
                         }
-                        .disabled(order.last == segment)
+                        .disabled(entries.last?.segment == entry.segment)
                     }
                 }
             }

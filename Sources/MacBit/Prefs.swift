@@ -20,6 +20,8 @@ enum Prefs {
     static let displayMode = "displayMode"
     /// Comma separated MenuSegment raw values, in display order.
     static let menuOrder = "menuOrder"
+    /// Order and visibility together: "height:1,fee:0". Supersedes menuOrder.
+    static let menuLayout = "menuLayout"
 
     // Notifications
     static let notifyNewBlock = "notifyNewBlock"

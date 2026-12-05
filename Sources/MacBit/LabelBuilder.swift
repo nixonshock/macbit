@@ -62,32 +62,70 @@ enum MenuSegment: String, CaseIterable, Identifiable {
     }
 }
 
+/// One row of the menu bar layout: which segment, and whether it is shown.
+struct MenuEntry: Identifiable, Equatable {
+    var segment: MenuSegment
+    var isOn: Bool
+
+    var id: String { segment.rawValue }
+}
+
+/// Order and visibility are stored in a single string,
+/// "height:1,fee:1,change:0", so they cannot desync. Splitting them across a
+/// separate order key plus seven booleans meant any re-render that rebuilt those
+/// booleans could flip visibility without touching the order.
+enum MenuLayout {
+    static func encode(_ entries: [MenuEntry]) -> String {
+        entries.map { $0.segment.rawValue + ":" + ($0.isOn ? "1" : "0") }.joined(separator: ",")
+    }
+
+    /// Unknown tokens are dropped and missing segments appended, so an upgrade or a
+    /// hand-edited string can never hide a segment.
+    static func decode(_ raw: String?, legacy: (MenuSegment) -> Bool) -> [MenuEntry] {
+        var entries: [MenuEntry] = []
+        var seen = Set<MenuSegment>()
+        for token in (raw ?? "").split(separator: ",") {
+            let parts = token.split(separator: ":")
+            guard let name = parts.first,
+                  let segment = MenuSegment(rawValue: String(name)),
+                  !seen.contains(segment) else { continue }
+            let on = parts.count > 1 ? parts[1] == "1" : true
+            entries.append(MenuEntry(segment: segment, isOn: on))
+            seen.insert(segment)
+        }
+        for segment in MenuSegment.allCases where !seen.contains(segment) {
+            entries.append(MenuEntry(segment: segment, isOn: legacy(segment)))
+        }
+        return entries
+    }
+}
+
 /// The values the menu bar label is composed from. Built by the status item and by
 /// the settings preview, so both always agree with what is actually in the bar.
 struct LabelPrefs {
-    var showHeight = true
-    var showFee = true
-    var showPrice = true
-    var showChange = false
-    var showHalving = true
-    var showDifficulty = false
-    var showMempool = false
+    var showHeight: Bool { isEnabled(.height) }
+    var showFee: Bool { isEnabled(.fee) }
+    var showPrice: Bool { isEnabled(.price) }
+    var showChange: Bool { isEnabled(.change) }
+    var showHalving: Bool { isEnabled(.halving) }
+    var showDifficulty: Bool { isEnabled(.difficulty) }
+    var showMempool: Bool { isEnabled(.mempool) }
     var feeTier = "fastest"
     var feeDisplay = "fastest"
     var currency = "USD"
     var satsMode = false
-    var order: [MenuSegment] = MenuSegment.defaultOrder
+    var entries: [MenuEntry] = [
+        MenuEntry(segment: .height, isOn: true),
+        MenuEntry(segment: .fee, isOn: true),
+        MenuEntry(segment: .price, isOn: true),
+        MenuEntry(segment: .halving, isOn: true),
+        MenuEntry(segment: .change, isOn: false),
+        MenuEntry(segment: .difficulty, isOn: false),
+        MenuEntry(segment: .mempool, isOn: false)
+    ]
 
     func isEnabled(_ segment: MenuSegment) -> Bool {
-        switch segment {
-        case .height: return showHeight
-        case .fee: return showFee
-        case .price: return showPrice
-        case .change: return showChange
-        case .halving: return showHalving
-        case .difficulty: return showDifficulty
-        case .mempool: return showMempool
-        }
+        entries.first(where: { $0.segment == segment })?.isOn ?? false
     }
 }
 
@@ -96,18 +134,14 @@ extension LabelPrefs {
     /// are composed from the same values no matter who asks.
     static func current(_ defaults: UserDefaults = .standard) -> LabelPrefs {
         var prefs = LabelPrefs()
-        prefs.showHeight = defaults.bool(forKey: Prefs.showHeight)
-        prefs.showFee = defaults.bool(forKey: Prefs.showFee)
-        prefs.showPrice = defaults.bool(forKey: Prefs.showPrice)
-        prefs.showChange = defaults.bool(forKey: Prefs.showChange)
-        prefs.showHalving = defaults.bool(forKey: Prefs.showHalving)
-        prefs.showDifficulty = defaults.bool(forKey: Prefs.showDifficulty)
-        prefs.showMempool = defaults.bool(forKey: Prefs.showMempool)
+        prefs.entries = MenuLayout.decode(
+            defaults.string(forKey: Prefs.menuLayout),
+            legacy: { defaults.bool(forKey: $0.prefKey) }
+        )
         prefs.feeTier = defaults.string(forKey: Prefs.feeTier) ?? "fastest"
         prefs.feeDisplay = defaults.string(forKey: Prefs.feeDisplay) ?? "fastest"
         prefs.currency = defaults.string(forKey: Prefs.currency) ?? "USD"
         prefs.satsMode = defaults.bool(forKey: Prefs.satsMode)
-        prefs.order = MenuSegment.ordered(from: defaults.string(forKey: Prefs.menuOrder) ?? "")
         return prefs
     }
 }
@@ -116,9 +150,9 @@ enum LabelBuilder {
     static func text(store: StatsStore, prefs: LabelPrefs) -> String {
         var parts: [String] = []
 
-        for segment in prefs.order {
-            guard prefs.isEnabled(segment) else { continue }
-            if let piece = render(segment, store: store, prefs: prefs) {
+        for entry in prefs.entries {
+            guard entry.isOn else { continue }
+            if let piece = render(entry.segment, store: store, prefs: prefs) {
                 parts.append(piece)
             }
         }
