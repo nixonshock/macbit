@@ -72,6 +72,9 @@ small and the window is always exactly 4h.
 
 ## Price chart
 
+The notch shows the price chart first, then the fee chart. Both remember whether
+you left them expanded.
+
 The notch also carries a 4 hour price chart with a dot for every block found in
 the window. Hover a dot for the block height, the time and the price at that
 moment. On a cold start the price window is backfilled from CoinGecko's five

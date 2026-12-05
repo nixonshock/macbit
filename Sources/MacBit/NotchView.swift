@@ -3,8 +3,19 @@ import AppKit
 
 final class NotchUI: ObservableObject {
     @Published var expanded = false
-    @Published var expandedChart = false
-    @Published var expandedPriceChart = false
+
+    /// Persisted: the two charts keep whatever zoom the user left them at.
+    @Published var expandedChart: Bool = UserDefaults.standard.bool(forKey: Prefs.feeChartExpanded) {
+        didSet {
+            UserDefaults.standard.set(expandedChart, forKey: Prefs.feeChartExpanded)
+        }
+    }
+
+    @Published var expandedPriceChart: Bool = UserDefaults.standard.bool(forKey: Prefs.priceChartExpanded) {
+        didSet {
+            UserDefaults.standard.set(expandedPriceChart, forKey: Prefs.priceChartExpanded)
+        }
+    }
 
     /// Persisted: reopening the notch should look the way it was left, not always
     /// snap back to the compact one-line feed.
@@ -95,15 +106,9 @@ struct NotchStats: View {
                 mini("Difficulty", difficultyValue)
             }
 
-            feeChart
+            priceChart
 
-            PriceChartView(
-                samples: store.priceSamples,
-                markers: store.blockMarkers,
-                expanded: ui.expandedPriceChart,
-                currency: currency,
-                onToggle: { ui.expandedPriceChart.toggle() }
-            )
+            feeChart
 
             if newsInNotch {
                 HStack(spacing: 6) {
@@ -306,7 +311,17 @@ struct NotchStats: View {
         open(headline.link)
     }
 
-    // MARK: - Fee chart
+    // MARK: - Charts
+
+    private var priceChart: some View {
+        PriceChartView(
+            samples: store.priceSamples,
+            markers: store.blockMarkers,
+            expanded: ui.expandedPriceChart,
+            currency: currency,
+            onToggle: { ui.expandedPriceChart.toggle() }
+        )
+    }
 
     private var feeChart: some View {
         VStack(alignment: .leading, spacing: 3) {

@@ -37,6 +37,9 @@ enum Prefs {
     static let newsInNotch = "newsInNotch"
     /// Whether the notch news area was left expanded (all five headlines).
     static let newsExpanded = "newsExpanded"
+    /// Chart zoom states, remembered so the notch opens the way it was left.
+    static let feeChartExpanded = "feeChartExpanded"
+    static let priceChartExpanded = "priceChartExpanded"
 
     static func registerDefaults() {
         UserDefaults.standard.register(defaults: [
@@ -64,7 +67,9 @@ enum Prefs {
             highFeeAlert: false,
             highFeeThreshold: 50,
             newsInNotch: true,
-            newsExpanded: false
+            newsExpanded: false,
+            feeChartExpanded: false,
+            priceChartExpanded: false
         ])
     }
 }
