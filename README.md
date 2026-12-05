@@ -60,6 +60,15 @@ list icon  expand all five headlines at once, click one to open it
 
 Feed is fetched every 10 minutes, and only while the notch is in use.
 
+## Fee chart
+
+The notch HUD carries a 4 hour sparkline of the fastest fee, with the low/high of
+the window beside it. Live samples are recorded on every refresh; on a cold start
+the window is backfilled from mempool.space's per-block fee-rate series (one point
+every ~10 minutes, `avgFee_90` so single-transaction outliers don't wreck the
+scale). Samples older than four hours are purged on every write, so the file stays
+small and the window is always exactly 4h.
+
 ## Menu bar order
 
 Settings -> **Menu bar items**: every segment has a checkbox and up/down arrows,

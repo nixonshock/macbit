@@ -14,6 +14,11 @@ struct MempoolStats: Decodable {
     let vsize: Double
 }
 
+struct FeeRatePoint: Decodable {
+    let timestamp: Double
+    let avgFee_90: Double
+}
+
 struct DifficultyAdjustment: Decodable {
     let progressPercent: Double
     let difficultyChange: Double

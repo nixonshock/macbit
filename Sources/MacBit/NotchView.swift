@@ -91,6 +91,8 @@ struct NotchStats: View {
                 mini("Difficulty", difficultyValue)
             }
 
+            feeChart
+
             if newsInNotch {
                 HStack(spacing: 6) {
                     Button(action: { news.goPrevious() }) {
@@ -290,5 +292,86 @@ struct NotchStats: View {
     private func openCurrentHeadline() {
         guard let headline = news.current else { return }
         open(headline.link)
+    }
+
+    // MARK: - Fee chart
+
+    private var feeChart: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                Text("FEE \u{00B7} 4H")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 4)
+                Text(rangeLabel)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
+
+            if store.feeSeries.count > 1 {
+                FeeSparkline(samples: store.feeSeries)
+                    .frame(height: 30)
+            } else {
+                Text("Collecting fee history\u{2026}")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(height: 30)
+            }
+        }
+    }
+
+    private var rangeLabel: String {
+        let series = store.feeSeries
+        guard let low = series.min(), let high = series.max() else { return "" }
+        return "\(Int(low.rounded()))\u{2013}\(Int(high.rounded())) sat/vB"
+    }
+}
+
+/// Four hour fee-rate sparkline. Scaled to its own min/max, so a quiet market at
+/// 1–2 sat/vB still shows shape instead of a flat line at the bottom.
+struct FeeSparkline: View {
+    let samples: [Double]
+
+    var body: some View {
+        Canvas { context, size in
+            guard samples.count > 1 else { return }
+            let low = samples.min() ?? 0
+            let high = samples.max() ?? 1
+            let span = max(high - low, 1)
+            let inset: CGFloat = 2
+            let usable = max(size.height - inset * 2, 1)
+
+            func point(_ index: Int) -> CGPoint {
+                let x = size.width * CGFloat(index) / CGFloat(samples.count - 1)
+                let ratio = CGFloat((samples[index] - low) / span)
+                return CGPoint(x: x, y: size.height - inset - ratio * usable)
+            }
+
+            var line = Path()
+            line.move(to: point(0))
+            for index in 1..<samples.count {
+                line.addLine(to: point(index))
+            }
+
+            var area = Path()
+            area.move(to: CGPoint(x: 0, y: size.height))
+            area.addLine(to: point(0))
+            for index in 1..<samples.count {
+                area.addLine(to: point(index))
+            }
+            area.addLine(to: CGPoint(x: size.width, y: size.height))
+            area.closeSubpath()
+
+            context.fill(area, with: .linearGradient(
+                Gradient(colors: [Color.green.opacity(0.30), Color.green.opacity(0.02)]),
+                startPoint: CGPoint(x: 0, y: 0),
+                endPoint: CGPoint(x: 0, y: size.height)
+            ))
+            context.stroke(line, with: .color(Color.green.opacity(0.85)), lineWidth: 1.4)
+        }
+        .background(Color.white.opacity(0.04))
+        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
     }
 }

@@ -49,6 +49,8 @@ final class StatsStore: ObservableObject {
     @Published private(set) var lastUpdated: Date?
     @Published private(set) var lastError: String?
     @Published private(set) var isLoading = false
+    /// Fee-rate series for the notch sparkline, mirrored from FeeHistory.
+    @Published private(set) var feeSeries: [Double] = []
 
     private var timer: Timer?
     private var lastAttempt: Date?
@@ -57,11 +59,20 @@ final class StatsStore: ObservableObject {
     private var lastHeight: Int?
     private var lastDifficulty: Double?
     private let priceHistory = PriceHistory()
+    private let feeHistory = FeeHistory()
     private var lastPriceAlertAt: Date?
     private var feeDropFired = false
     private var highFeeFired = false
 
     init() {
+        feeHistory.onUpdate = { [weak self] values in
+            DispatchQueue.main.async {
+                self?.feeSeries = values
+            }
+        }
+        feeSeries = feeHistory.values
+        feeHistory.backfillIfNeeded()
+
         DispatchQueue.main.async { [weak self] in
             self?.start()
         }
@@ -144,6 +155,7 @@ final class StatsStore: ObservableObject {
         }
         if let fees = snapshot.fees {
             evaluateFeeAlerts(fees)
+            feeHistory.record(Double(fees.fastestFee))
             self.fees = fees
         }
         if let mempool = snapshot.mempool { self.mempool = mempool }

@@ -53,6 +53,13 @@ enum API {
         try await decode("https://mempool.space/api/address/\(address)", as: AddressStats.self)
     }
 
+    /// One point per block (~10 minutes) for the last 24 hours, with fee rates at
+    /// percentiles. `avgFee_90` is the fast lane without the single-transaction
+    /// outliers that live in avgFee_100.
+    static func feeRateHistory(period: String = "24h") async throws -> [FeeRatePoint] {
+        try await decode("https://mempool.space/api/v1/mining/blocks/fee-rates/\(period)", as: [FeeRatePoint].self)
+    }
+
     // MARK: - Price
 
     private struct CoinGeckoQuote: Decodable {
