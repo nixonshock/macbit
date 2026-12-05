@@ -131,6 +131,13 @@ struct NotchStats: View {
                     }
                     .buttonStyle(.plain)
 
+                    if news.items.count > 1 {
+                        Text("\(news.index + 1)/\(news.items.count)")
+                            .font(Theme.axis)
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
+
                     Spacer(minLength: 0)
 
                     IconButton(symbol: "chevron.right", help: "Next headline", size: 11) {
@@ -147,30 +154,40 @@ struct NotchStats: View {
                 }
 
                 if ui.showNewsList {
-                    VStack(alignment: .leading, spacing: 3) {
-                        if news.items.isEmpty {
-                            Text("No headlines yet.")
-                                .font(Theme.micro)
-                                .foregroundStyle(.secondary)
-                        } else {
-                            ForEach(news.items) { item in
-                                Button(action: { open(item.link) }) {
-                                    HStack(spacing: 5) {
-                                        Text("\u{2022}")
-                                            .font(Theme.axis)
-                                            .foregroundStyle(.secondary)
-                                        Text(item.title)
-                                            .font(Theme.micro)
-                                            .lineLimit(1)
-                                            .truncationMode(.tail)
-                                        Spacer(minLength: 0)
+                    // Twenty headlines do not fit in a notch HUD, so the list
+                    // scrolls inside a fixed window instead of stretching the panel.
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 3) {
+                            if news.items.isEmpty {
+                                Text("No headlines yet.")
+                                    .font(Theme.micro)
+                                    .foregroundStyle(.secondary)
+                            } else {
+                                ForEach(Array(news.items.enumerated()), id: \.element.id) { pair in
+                                    Button(action: { open(pair.element.link) }) {
+                                        HStack(spacing: 5) {
+                                            Text("\(pair.offset + 1)")
+                                                .font(Theme.axis)
+                                                .foregroundStyle(.secondary)
+                                                .frame(width: 16, alignment: .trailing)
+                                            Text(pair.element.title)
+                                                .font(Theme.micro)
+                                                .lineLimit(1)
+                                                .truncationMode(.tail)
+                                            Spacer(minLength: 0)
+                                        }
+                                        .contentShape(Rectangle())
+                                        .background(pair.element.id == news.current?.id
+                                                    ? Color.white.opacity(0.08)
+                                                    : Color.clear)
                                     }
-                                    .contentShape(Rectangle())
+                                    .buttonStyle(.plain)
                                 }
-                                .buttonStyle(.plain)
                             }
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    .frame(maxHeight: 190)
                     .padding(.top, 2)
                 }
             }

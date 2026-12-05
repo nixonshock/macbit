@@ -55,7 +55,7 @@ enum Prefs {
             currency: "USD",
             satsMode: false,
             refreshSeconds: 60,
-            displayMode: "menu",
+            displayMode: "notch",
             menuOrder: "height,fee,price,halving,change,difficulty,mempool",
             notifyNewBlock: false,
             notifyDifficulty: false,

@@ -60,6 +60,19 @@ list icon  expand all five headlines at once, click one to open it
 
 Feed is fetched every 10 minutes, and only while the notch is in use.
 
+## Display mode
+
+One surface at a time: **Notch** (default) drops a HUD out of the notch, **Menu bar**
+puts a popover on the status item. They were never meant to run together — they
+overlap — so "both" was removed and migrates to the notch.
+
+## News
+
+The notch shows Bitcoin Magazine headlines, refreshed every 10 minutes while a
+surface is active. The feed only publishes its 10 newest items, so MacBit keeps the
+last 20 by merging each fetch into what it already had (deduped by link, newest
+first, everything past 20 purged) and persisting the list across launches.
+
 ## One visual language
 
 `Theme.swift` holds the type ramp, icon hit areas, spacing and the shared

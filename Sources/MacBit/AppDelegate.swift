@@ -101,11 +101,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         statusItem?.button?.title = text
     }
 
+    /// Two surfaces, never both: the popover hangs off the menu bar item and the
+    /// notch HUD off the notch, and having both live at once meant they overlapped
+    /// and fought for the same corner of the screen. "both" from older builds is
+    /// migrated to the notch, then the stored value is rewritten.
     private func applyDisplayMode() {
-        let mode = UserDefaults.standard.string(forKey: Prefs.displayMode) ?? "menu"
-        statusItem?.isVisible = mode != "notch"
-        notch?.setEnabled(mode != "menu")
-        news.setActive(mode != "menu")
+        var mode = UserDefaults.standard.string(forKey: Prefs.displayMode) ?? "notch"
+        if mode != "menu" && mode != "notch" {
+            mode = "notch"
+            UserDefaults.standard.set(mode, forKey: Prefs.displayMode)
+        }
+        statusItem?.isVisible = mode == "menu"
+        notch?.setEnabled(mode == "notch")
+        news.setActive(mode == "notch")
         addresses.startIfNeeded()
     }
 

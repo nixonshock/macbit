@@ -159,7 +159,7 @@ struct SettingsContent: View {
     @AppStorage(Prefs.currency) private var currency: String = "USD"
     @AppStorage(Prefs.satsMode) private var satsMode: Bool = false
     @AppStorage(Prefs.refreshSeconds) private var refreshSeconds: Int = 60
-    @AppStorage(Prefs.displayMode) private var displayMode: String = "menu"
+    @AppStorage(Prefs.displayMode) private var displayMode: String = "notch"
     @AppStorage(Prefs.menuOrder) private var menuOrder: String = MenuSegment.encode(MenuSegment.defaultOrder)
 
     private var order: [MenuSegment] {
@@ -221,13 +221,18 @@ struct SettingsContent: View {
 
             settingRow("Show in") {
                 Picker("", selection: $displayMode) {
-                    Text("Menu bar").tag("menu")
                     Text("Notch").tag("notch")
-                    Text("Both").tag("both")
+                    Text("Menu bar").tag("menu")
                 }
+                .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(width: 120)
+                .frame(width: 170)
             }
+
+            Text("The two surfaces overlap, so it is one or the other. The notch is the default.")
+                .font(Theme.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
 
             SectionHeader(text: "MENU BAR ITEMS")
 

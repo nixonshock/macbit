@@ -1,24 +1,33 @@
 import Foundation
 import Combine
 
-struct Headline: Identifiable, Equatable {
+struct Headline: Identifiable, Equatable, Codable {
     let title: String
     let link: String
 
     var id: String { link }
 }
 
-/// Bitcoin Magazine's RSS feed, trimmed to the last five headlines and rotated so
-/// one line in the notch HUD cycles through them. Fetch every 10 minutes; the
-/// feed is ~90 KB.
+/// Bitcoin Magazine's RSS feed. The feed itself only carries the 10 newest items,
+/// so the last 20 are accumulated across fetches, deduped by link and persisted —
+/// a refresh that returns 10 headlines must not throw away yesterday's ten. One
+/// line in the notch HUD cycles through them; the list panel shows all of them.
 final class NewsStore: ObservableObject {
+    /// How many headlines are kept. Older ones are purged on every refresh.
+    static let maxItems = 20
+
     @Published private(set) var items: [Headline] = []
     @Published private(set) var index = 0
 
+    private let key = "newsItems"
     private var fetchTimer: Timer?
     private var rotateTimer: Timer?
     private var lastFetch: Date?
     private var manualUntil: Date?
+
+    init() {
+        load()
+    }
 
     /// Notch mode only. Turning it off tears both timers down.
     func setActive(_ on: Bool) {
@@ -91,7 +100,15 @@ final class NewsStore: ObservableObject {
                 await MainActor.run {
                     guard !parsed.isEmpty else { return }
                     let previousFirst = self.items.first?.id
-                    self.items = Array(parsed.prefix(5))
+                    // Newest first: what the feed just returned, then whatever we
+                    // already had that is no longer in it. Capped at maxItems.
+                    var merged = parsed
+                    let fresh = Set(parsed.map { $0.id })
+                    for item in self.items where !fresh.contains(item.id) {
+                        merged.append(item)
+                    }
+                    self.items = Array(merged.prefix(NewsStore.maxItems))
+                    self.save()
                     if self.items.first?.id != previousFirst {
                         self.index = 0
                     }
@@ -108,6 +125,19 @@ final class NewsStore: ObservableObject {
         parser.delegate = delegate
         parser.parse()
         return delegate.items
+    }
+
+    // MARK: - Persistence
+
+    private func save() {
+        guard let data = try? JSONEncoder().encode(items) else { return }
+        UserDefaults.standard.set(data, forKey: key)
+    }
+
+    private func load() {
+        guard let data = UserDefaults.standard.data(forKey: key),
+              let decoded = try? JSONDecoder().decode([Headline].self, from: data) else { return }
+        items = Array(decoded.prefix(NewsStore.maxItems))
     }
 
     /// The headline to display right now, if any.
