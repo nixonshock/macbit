@@ -57,7 +57,7 @@ enum API {
             fastest: next.medianFee,
             halfHour: median(2),
             hour: median(5),
-            economy: Double(ladder?.economyFee ?? max(next.medianFee, 1))
+            economy: Double(ladder?.economyFee ?? 1)
         )
     }
 
