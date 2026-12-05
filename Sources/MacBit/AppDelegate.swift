@@ -7,7 +7,7 @@ import Combine
 /// and macOS tears the status item down in the process — which is exactly how the
 /// item disappeared when a setting was toggled. An NSStatusItem is only removed
 /// when this class says so, so the bar can never vanish on its own.
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let store = StatsStore()
     private let addresses = AddressStore()
     private let news = NewsStore()
@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var notch: NotchController?
     private var titleTimer: Timer?
     private var lastTitle = ""
+    private var outsideMonitor: Any?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Prefs.registerDefaults()
@@ -34,6 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let pop = NSPopover()
         pop.behavior = .transient
         pop.animates = false
+        pop.delegate = self
         pop.contentViewController = NSHostingController(rootView: PanelView(store: store, addresses: addresses))
         popover = pop
 
@@ -112,7 +114,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if popover.isShown {
             popover.performClose(nil)
         } else {
+            // A status-item app is normally not the active app, and .transient only
+            // closes on outside clicks while it *is* active — so activate first.
+            NSApp.activate(ignoringOtherApps: true)
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            startOutsideMonitor()
         }
+    }
+
+    /// Belt and braces: close on any mouse down outside the popover, even if the
+    /// activation above did not take (another app grabbing focus, a click on the
+    /// desktop). Mouse monitors need no special permission.
+    private func startOutsideMonitor() {
+        stopOutsideMonitor()
+        outsideMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            self?.popover?.performClose(nil)
+        }
+    }
+
+    private func stopOutsideMonitor() {
+        guard let monitor = outsideMonitor else { return }
+        NSEvent.removeMonitor(monitor)
+        outsideMonitor = nil
+    }
+
+    func popoverDidClose(_ notification: Notification) {
+        stopOutsideMonitor()
     }
 }
