@@ -51,6 +51,10 @@ final class StatsStore: ObservableObject {
     @Published private(set) var isLoading = false
     /// Fee-rate series for the notch chart, mirrored from FeeHistory.
     @Published private(set) var feeSamples: [FeeSample] = []
+    /// Price series for the notch chart, mirrored from PriceHistory.
+    @Published private(set) var priceSamples: [PriceSample] = []
+    /// Blocks found in the window, dotted onto the price line.
+    @Published private(set) var blockMarkers: [BlockMarker] = []
 
     private var timer: Timer?
     private var lastAttempt: Date?
@@ -60,6 +64,7 @@ final class StatsStore: ObservableObject {
     private var lastDifficulty: Double?
     private let priceHistory = PriceHistory()
     private let feeHistory = FeeHistory()
+    private let blockStore = BlockMarkers()
     private var lastPriceAlertAt: Date?
     private var feeDropFired = false
     private var highFeeFired = false
@@ -70,8 +75,23 @@ final class StatsStore: ObservableObject {
                 self?.feeSamples = samples
             }
         }
+        priceHistory.onUpdate = { [weak self] samples in
+            DispatchQueue.main.async { self?.priceSamples = samples }
+        }
+        blockStore.onUpdate = { [weak self] markers in
+            DispatchQueue.main.async { self?.blockMarkers = markers }
+        }
+        feeHistory.onPoints = { [weak self] points in
+            DispatchQueue.main.async {
+                guard let self, self.blockStore.needsSeed() else { return }
+                self.blockStore.seed(points.map { (height: $0.avgHeight, t: $0.timestamp) })
+            }
+        }
         feeSamples = feeHistory.samples
+        priceSamples = priceHistory.series
+        blockMarkers = blockStore.markers
         feeHistory.backfillIfNeeded()
+        backfillPriceIfNeeded()
 
         DispatchQueue.main.async { [weak self] in
             self?.start()
@@ -80,6 +100,19 @@ final class StatsStore: ObservableObject {
 
     deinit {
         timer?.invalidate()
+    }
+
+    /// CoinGecko's five minute range history, only when the window is stale.
+    private func backfillPriceIfNeeded() {
+        guard priceHistory.needsSeed() else { return }
+        let currency = UserDefaults.standard.string(forKey: Prefs.currency) ?? "USD"
+        Task { [weak self] in
+            let points = (try? await API.priceRange(currency: currency)) ?? []
+            guard !points.isEmpty else { return }
+            await MainActor.run {
+                self?.priceHistory.seed(points)
+            }
+        }
     }
 
     func start() {
@@ -151,6 +184,7 @@ final class StatsStore: ObservableObject {
     private func apply(_ snapshot: Snapshot) {
         if let block = snapshot.block {
             evaluateAlerts(block)
+            blockStore.record(height: block.height, at: block.timestamp)
             self.block = block
         }
         if let fees = snapshot.fees {
@@ -210,7 +244,7 @@ final class StatsStore: ObservableObject {
     /// to one per 30 minutes, so a fast market cannot turn into a stream of
     /// notifications.
     private func evaluatePriceAlert(_ price: PriceSnapshot) {
-        priceHistory.record(price.fiatPerBtc)
+        priceHistory.record(price.fiatPerBtc, currency: price.currency)
 
         let defaults = UserDefaults.standard
         guard defaults.bool(forKey: Prefs.priceMoveAlert) else { return }

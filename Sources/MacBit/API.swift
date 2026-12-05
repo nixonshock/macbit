@@ -56,6 +56,26 @@ enum API {
     /// One point per block (~10 minutes) for the last 24 hours, with fee rates at
     /// percentiles. `avgFee_90` is the fast lane without the single-transaction
     /// outliers that live in avgFee_100.
+    /// Five minute price history from CoinGecko, used to fill the chart window
+    /// after the app has been closed for a while.
+    static func priceRange(currency: String, hours: Double = 4) async throws -> [PriceSample] {
+        let to = Int(Date().timeIntervalSince1970)
+        let from = to - Int(hours * 3600) - 600
+        let code = currency.lowercased()
+        let payload = try await decode(
+            "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=\(code)&from=\(from)&to=\(to)",
+            as: CoinGeckoRange.self
+        )
+        return payload.prices.compactMap { row in
+            guard row.count >= 2, row[1] > 0 else { return nil }
+            return PriceSample(t: row[0] / 1000, p: row[1])
+        }
+    }
+
+    private struct CoinGeckoRange: Decodable {
+        let prices: [[Double]]
+    }
+
     static func feeRateHistory(period: String = "24h") async throws -> [FeeRatePoint] {
         try await decode("https://mempool.space/api/v1/mining/blocks/fee-rates/\(period)", as: [FeeRatePoint].self)
     }

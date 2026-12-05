@@ -17,6 +17,15 @@ struct MempoolStats: Decodable {
 struct FeeRatePoint: Decodable {
     let timestamp: Double
     let avgFee_90: Double
+    /// Height of the block this point describes — reused as the block timeline so
+    /// the fee backfill and the price chart's block markers cost one request.
+    let avgHeight: Int
+}
+
+/// A block found inside the chart window, used to dot the price line.
+struct BlockMarker: Codable {
+    var height: Int
+    var t: Double
 }
 
 struct DifficultyAdjustment: Decodable {

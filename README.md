@@ -70,6 +70,14 @@ every ~10 minutes, `avgFee_90` so single-transaction outliers don't wreck the
 scale). Samples older than four hours are purged on every write, so the file stays
 small and the window is always exactly 4h.
 
+## Price chart
+
+The notch also carries a 4 hour price chart with a dot for every block found in
+the window. Hover a dot for the block height, the time and the price at that
+moment. On a cold start the price window is backfilled from CoinGecko's five
+minute range history, and the dots come from the same per-block fee-rate request
+the fee chart already makes.
+
 ## Menu bar order
 
 Settings -> **Menu bar items**: every segment has a checkbox and up/down arrows,

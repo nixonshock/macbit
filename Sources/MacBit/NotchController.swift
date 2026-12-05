@@ -167,5 +167,8 @@ final class NotchController {
         // Only the settings sheet collapses on hover-out; the news expansion is a
         // remembered preference, so it is left exactly as the user set it.
         if ui.expanded { ui.expanded = false }
+        // Charts zoom is a look-at-it-now thing, so it resets with the panel.
+        if ui.expandedChart { ui.expandedChart = false }
+        if ui.expandedPriceChart { ui.expandedPriceChart = false }
     }
 }

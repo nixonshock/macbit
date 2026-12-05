@@ -22,6 +22,10 @@ final class FeeHistory {
     /// Called whenever the series changes, on the main thread.
     var onUpdate: (([FeeSample]) -> Void)?
 
+    /// Raw backfill points, so the block markers can reuse this one request
+    /// instead of hitting the same endpoint twice.
+    var onPoints: (([FeeRatePoint]) -> Void)?
+
     init() {
         load()
         purge()
@@ -77,6 +81,7 @@ final class FeeHistory {
                 self.backfilling = false
                 guard !points.isEmpty else { return }
                 self.seed(points, now: Date())
+                self.onPoints?(points)
             }
         }
     }

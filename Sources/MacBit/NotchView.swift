@@ -4,6 +4,7 @@ import AppKit
 final class NotchUI: ObservableObject {
     @Published var expanded = false
     @Published var expandedChart = false
+    @Published var expandedPriceChart = false
 
     /// Persisted: reopening the notch should look the way it was left, not always
     /// snap back to the compact one-line feed.
@@ -75,6 +76,7 @@ struct NotchStats: View {
     @AppStorage(Prefs.feeTier) private var feeTier: String = "fastest"
     @AppStorage(Prefs.feeDisplay) private var feeDisplay: String = "fastest"
     @AppStorage(Prefs.satsMode) private var satsMode: Bool = false
+    @AppStorage(Prefs.currency) private var currency: String = "USD"
     @AppStorage(Prefs.newsInNotch) private var newsInNotch: Bool = true
 
     var body: some View {
@@ -94,6 +96,14 @@ struct NotchStats: View {
             }
 
             feeChart
+
+            PriceChartView(
+                samples: store.priceSamples,
+                markers: store.blockMarkers,
+                expanded: ui.expandedPriceChart,
+                currency: currency,
+                onToggle: { ui.expandedPriceChart.toggle() }
+            )
 
             if newsInNotch {
                 HStack(spacing: 6) {
@@ -468,5 +478,246 @@ struct FeeChartView: View {
             return String(Int(value.rounded()))
         }
         return String(format: "%.0f", value)
+    }
+}
+
+
+/// Four hour price chart with a dot per block found. Hovering a dot shows the
+/// block height, the time and the price at that moment; the same button as the fee
+/// chart expands it.
+struct PriceChartView: View {
+    let samples: [PriceSample]
+    let markers: [BlockMarker]
+    let expanded: Bool
+    let currency: String
+    let onToggle: () -> Void
+
+    @State private var hoverX: CGFloat?
+    @State private var plotWidth: CGFloat = 320
+
+    private let window: Double = 4 * 3600
+
+    private static let clock: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm"
+        return formatter
+    }()
+
+    private var now: Double { Date().timeIntervalSince1970 }
+    private var prices: [Double] { samples.map { $0.p } }
+    private var low: Double { (prices.min() ?? 0) * 0.9995 }
+    private var high: Double { max((prices.max() ?? 1) * 1.0005, low + 1) }
+
+    private func xFraction(_ t: Double) -> CGFloat {
+        CGFloat(min(max((t - (now - window)) / window, 0), 1))
+    }
+
+    private func priceNear(_ t: Double) -> Double? {
+        guard !samples.isEmpty else { return nil }
+        var best = samples[0]
+        for sample in samples where abs(sample.t - t) < abs(best.t - t) {
+            best = sample
+        }
+        return abs(best.t - t) < 1800 ? best.p : nil
+    }
+
+    private var hoveredMarker: BlockMarker? {
+        guard let hoverX, plotWidth > 1 else { return nil }
+        var best: BlockMarker?
+        var bestDistance: CGFloat = 14
+        for marker in markers {
+            let distance = abs(xFraction(marker.t) * plotWidth - hoverX)
+            if distance < bestDistance {
+                bestDistance = distance
+                best = marker
+            }
+        }
+        return best
+    }
+
+    private var readout: String {
+        if let marker = hoveredMarker {
+            var parts = ["#" + Fmt.grouped(marker.height), Self.clock.string(from: Date(timeIntervalSince1970: marker.t))]
+            if let price = priceNear(marker.t) {
+                parts.append(Fmt.fiatValue(price, currency: currency))
+            }
+            return parts.joined(separator: " \u{00B7} ")
+        }
+        if let first = prices.first, let last = prices.last, first > 0 {
+            return Fmt.signedPercent((last / first - 1) * 100)
+        }
+        return ""
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Text("PRICE \u{00B7} 4H")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 4)
+                Text(readout)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                Button(action: onToggle) {
+                    Image(systemName: expanded ? "minus.magnifyingglass" : "plus.magnifyingglass")
+                        .font(.system(size: 10, weight: .semibold))
+                        .frame(width: 20, height: 18)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(expanded ? "Smaller chart" : "Bigger chart")
+            }
+
+            HStack(alignment: .top, spacing: 5) {
+                yLabels
+                plot
+            }
+
+            xLabels
+                .padding(.leading, 33)
+        }
+    }
+
+    private var yLabels: some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            Text(short(high))
+            if expanded {
+                Spacer(minLength: 0)
+                Text(short((high + low) / 2))
+            }
+            Spacer(minLength: 0)
+            Text(short(low))
+        }
+        .font(.system(size: 8))
+        .foregroundStyle(.secondary)
+        .monospacedDigit()
+        .frame(width: 28, height: expanded ? 150 : 34, alignment: .trailing)
+    }
+
+    private var plot: some View {
+        Canvas { context, size in
+            guard samples.count > 1 else { return }
+            let start = now - window
+            let span = max(high - low, 1)
+
+            func point(t: Double, p: Double) -> CGPoint {
+                let xRatio = min(max((t - start) / window, 0), 1)
+                let yRatio = min(max((p - low) / span, 0), 1)
+                return CGPoint(
+                    x: size.width * CGFloat(xRatio),
+                    y: size.height - 2 - CGFloat(yRatio) * (size.height - 4)
+                )
+            }
+
+            if expanded {
+                for step in 1...3 {
+                    let y = size.height * CGFloat(step) / 4
+                    var rule = Path()
+                    rule.move(to: CGPoint(x: 0, y: y))
+                    rule.addLine(to: CGPoint(x: size.width, y: y))
+                    context.stroke(rule, with: .color(Color.white.opacity(0.07)), lineWidth: 0.5)
+
+                    let x = size.width * CGFloat(step) / 4
+                    var column = Path()
+                    column.move(to: CGPoint(x: x, y: 0))
+                    column.addLine(to: CGPoint(x: x, y: size.height))
+                    context.stroke(column, with: .color(Color.white.opacity(0.07)), lineWidth: 0.5)
+                }
+            }
+
+            guard let first = samples.first, let last = samples.last else { return }
+
+            var line = Path()
+            line.move(to: point(t: first.t, p: first.p))
+            for sample in samples.dropFirst() {
+                line.addLine(to: point(t: sample.t, p: sample.p))
+            }
+
+            var area = Path()
+            area.move(to: CGPoint(x: 0, y: size.height))
+            area.addLine(to: point(t: first.t, p: first.p))
+            for sample in samples.dropFirst() {
+                area.addLine(to: point(t: sample.t, p: sample.p))
+            }
+            area.addLine(to: CGPoint(x: size.width, y: size.height))
+            area.closeSubpath()
+
+            context.fill(area, with: .linearGradient(
+                Gradient(colors: [Color.orange.opacity(0.28), Color.orange.opacity(0.02)]),
+                startPoint: CGPoint(x: 0, y: 0),
+                endPoint: CGPoint(x: 0, y: size.height)
+            ))
+            context.stroke(line, with: .color(Color.orange.opacity(0.9)), lineWidth: expanded ? 1.6 : 1.4)
+
+            let radius: CGFloat = expanded ? 2.4 : 1.8
+            for marker in markers {
+                guard let price = priceNear(marker.t) else { continue }
+                let p = point(t: marker.t, p: price)
+                let dot = Path(ellipseIn: CGRect(x: p.x - radius, y: p.y - radius, width: radius * 2, height: radius * 2))
+                context.fill(dot, with: .color(Color.white.opacity(0.85)))
+            }
+
+            if let hovered = hoveredMarker, let price = priceNear(hovered.t) {
+                let p = point(t: hovered.t, p: price)
+                var guide = Path()
+                guide.move(to: CGPoint(x: p.x, y: 0))
+                guide.addLine(to: CGPoint(x: p.x, y: size.height))
+                context.stroke(guide, with: .color(Color.white.opacity(0.22)), style: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
+
+                let ring = CGRect(x: p.x - 4, y: p.y - 4, width: 8, height: 8)
+                context.fill(Path(ellipseIn: ring), with: .color(Color.orange))
+                context.stroke(Path(ellipseIn: ring), with: .color(Color.white), lineWidth: 1)
+            }
+        }
+        .frame(height: expanded ? 150 : 34)
+        .background(GeometryReader { geo in
+            Color.clear.onAppear { plotWidth = geo.size.width }
+        })
+        .background(Color.white.opacity(0.04))
+        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .contentShape(Rectangle())
+        .onContinuousHover { phase in
+            switch phase {
+            case .active(let point):
+                hoverX = point.x
+            case .ended:
+                hoverX = nil
+            }
+        }
+    }
+
+    private var xLabels: some View {
+        HStack(spacing: 0) {
+            Text("\u{2212}4h")
+            Spacer(minLength: 2)
+            if expanded {
+                Text("\u{2212}3h")
+                Spacer(minLength: 2)
+            }
+            Text("\u{2212}2h")
+            Spacer(minLength: 2)
+            if expanded {
+                Text("\u{2212}1h")
+                Spacer(minLength: 2)
+            }
+            Text("now")
+        }
+        .font(.system(size: 8))
+        .foregroundStyle(.secondary)
+        .monospacedDigit()
+    }
+
+    /// Compact axis labels: $96.4k above 10k, two decimals below it.
+    private func short(_ value: Double) -> String {
+        let symbol = Currencies.symbol(currency)
+        if value >= 10_000 {
+            return symbol + String(format: "%.1fk", value / 1000)
+        }
+        if value >= 1000 {
+            return symbol + String(format: "%.2fk", value / 1000)
+        }
+        return symbol + String(format: "%.0f", value)
     }
 }
