@@ -4,6 +4,9 @@ import Combine
 struct Headline: Identifiable, Equatable, Codable {
     let title: String
     let link: String
+    /// Publication time from the feed. Optional because items saved by older builds
+    /// have no date, and because a feed can omit it.
+    var date: Date? = nil
 
     var id: String { link }
 }
@@ -123,6 +126,11 @@ final class NewsStore: ObservableObject {
                     for item in self.items where !fresh.contains(item.id) {
                         merged.append(item)
                     }
+                    // Newest first by publication time when every item has one, so a
+                    // stale item can never masquerade as fresh at the top.
+                    if merged.allSatisfy({ $0.date != nil }) {
+                        merged.sort { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+                    }
                     self.items = Array(merged.prefix(NewsStore.maxItems))
                     self.save()
                     if self.items.first?.id != previousFirst {
@@ -175,6 +183,21 @@ final class RSSParser: NSObject, XMLParserDelegate {
     private var capturing = ""
     private var title = ""
     private var link = ""
+    private var pubDate = ""
+
+    private static let rfc822: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss Z"
+        return formatter
+    }()
+
+    private static let rfc822Short: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "EEE, dd MMM yyyy HH:mm Z"
+        return formatter
+    }()
 
     func parser(
         _ parser: XMLParser,
@@ -188,10 +211,13 @@ final class RSSParser: NSObject, XMLParserDelegate {
             capturing = ""
             title = ""
             link = ""
+            pubDate = ""
         } else if inItem && elementName == "title" {
             capturing = "title"
         } else if inItem && elementName == "link" {
             capturing = "link"
+        } else if inItem && elementName == "pubDate" {
+            capturing = "pubDate"
         }
     }
 
@@ -209,6 +235,7 @@ final class RSSParser: NSObject, XMLParserDelegate {
         switch capturing {
         case "title": title += string
         case "link": link += string
+        case "pubDate": pubDate += string
         default: break
         }
     }
@@ -223,11 +250,13 @@ final class RSSParser: NSObject, XMLParserDelegate {
             let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
             let cleanLink = link.trimmingCharacters(in: .whitespacesAndNewlines)
             if !cleanTitle.isEmpty && !cleanLink.isEmpty {
-                items.append(Headline(title: cleanTitle, link: cleanLink))
+                let stamp = pubDate.trimmingCharacters(in: .whitespacesAndNewlines)
+                let parsed = RSSParser.rfc822.date(from: stamp) ?? RSSParser.rfc822Short.date(from: stamp)
+                items.append(Headline(title: cleanTitle, link: cleanLink, date: parsed))
             }
             inItem = false
             capturing = ""
-        } else if elementName == "title" || elementName == "link" {
+        } else if elementName == "title" || elementName == "link" || elementName == "pubDate" {
             capturing = ""
         }
     }

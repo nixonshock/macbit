@@ -138,8 +138,8 @@ struct NotchStats: View {
                             .monospacedDigit()
                     }
 
-                    if let last = news.lastFetch {
-                        Text(Fmt.ago(last))
+                    if let date = news.current?.date {
+                        Text(Fmt.ago(date))
                             .font(Theme.axis)
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
@@ -182,6 +182,12 @@ struct NotchStats: View {
                                                 .lineLimit(1)
                                                 .truncationMode(.tail)
                                             Spacer(minLength: 0)
+                                            if let date = pair.element.date {
+                                                Text(Fmt.ago(date))
+                                                    .font(Theme.axis)
+                                                    .foregroundStyle(.secondary)
+                                                    .monospacedDigit()
+                                            }
                                         }
                                         .contentShape(Rectangle())
                                         .background(
