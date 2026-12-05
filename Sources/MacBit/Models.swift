@@ -59,6 +59,11 @@ struct FeeContext {
 
 struct FeeRatePoint: Decodable {
     let timestamp: Double
+    /// Median fee of the block. This is the historical twin of the live rate (also a
+    /// median), so backfilled and live points sit on the same scale. avgFee_90 was
+    /// the wrong twin: it read ~3-10x higher and put a step in the chart where the
+    /// two halves met.
+    let avgFee_50: Double
     let avgFee_90: Double
     /// Height of the block this point describes — reused as the block timeline so
     /// the fee backfill and the price chart's block markers cost one request.

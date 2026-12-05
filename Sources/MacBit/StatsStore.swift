@@ -74,6 +74,7 @@ final class StatsStore: ObservableObject {
     private let feeHistory = FeeHistory()
     private let blockStore = BlockMarkers()
     private var lastPriceAlertAt: Date?
+    private var lastHistorySync: Date?
     private var lastAboveFire: Date?
     private var lastBelowFire: Date?
     /// Edge triggers: a target fires once on the crossing and re-arms only after the
@@ -116,9 +117,9 @@ final class StatsStore: ObservableObject {
         timer?.invalidate()
     }
 
-    /// CoinGecko's five minute range history, only when the window is stale.
-    private func backfillPriceIfNeeded() {
-        guard priceHistory.needsSeed() else { return }
+    /// CoinGecko's five minute range history, only when the window has a hole.
+    private func backfillPriceIfNeeded(force: Bool = false) {
+        if !force { guard priceHistory.needsSeed() else { return } }
         let currency = UserDefaults.standard.string(forKey: Prefs.currency) ?? "USD"
         Task { [weak self] in
             let points = (try? await API.priceRange(currency: currency)) ?? []
@@ -139,6 +140,7 @@ final class StatsStore: ObservableObject {
         timer = created
         tick()
         refreshWeeklyFeesIfNeeded()
+        syncHistory()
     }
 
     /// Screen asleep or session locked: stop the heartbeat entirely.
@@ -152,6 +154,23 @@ final class StatsStore: ObservableObject {
         guard paused else { return }
         paused = false
         start()
+        syncHistory(force: true)
+    }
+
+    /// Keep the two four hour charts honest: whenever the window has a hole — after
+    /// sleep, after the network came back, after a long pause — refill it from
+    /// mempool.space and CoinGecko instead of drawing a straight line through time
+    /// the app did not see. Self throttled so a dead network costs one try per five
+    /// minutes, not one per refresh.
+    func syncHistory(force: Bool = false) {
+        if !force, let last = lastHistorySync, Date().timeIntervalSince(last) < 300 { return }
+        let now = Date()
+        let needsPrice = priceHistory.needsSeed(now: now)
+        let needsFee = feeHistory.needsSync(now: now)
+        guard force || needsPrice || needsFee else { return }
+        lastHistorySync = now
+        if force || needsPrice { backfillPriceIfNeeded(force: true) }
+        if force || needsFee { feeHistory.resync(force: true) }
     }
 
     private var refreshInterval: TimeInterval {
@@ -220,6 +239,7 @@ final class StatsStore: ObservableObject {
         if snapshot.failures.isEmpty {
             lastError = nil
             lastUpdated = Date()
+            syncHistory()
         } else {
             lastError = "Couldn't update: " + snapshot.failures.joined(separator: ", ")
         }

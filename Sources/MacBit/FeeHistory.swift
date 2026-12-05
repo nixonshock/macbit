@@ -15,7 +15,9 @@ final class FeeHistory {
     private var lastSave: Double = 0
     private var backfilling = false
 
-    private let key = "feeSamples"
+    /// Bumped when the unit of a stored sample changed: the first version mixed
+    /// avgFee_90 backfill with median live points, which put a step in the chart.
+    private let key = "feeSamplesMedian"
     private let window: TimeInterval = 4 * 60 * 60
     private let maxSamples = 600
 
@@ -67,11 +69,25 @@ final class FeeHistory {
 
     // MARK: - Backfill
 
-    /// Only worth doing when the newest live sample is stale — if the app has been
-    /// running, the window is already populated and there is nothing to fetch.
-    func backfillIfNeeded() {
-        let now = Date().timeIntervalSince1970
-        if let newest = samples.last, now - newest.t < 600 { return }
+    /// True when the stored window cannot be trusted to draw four hours: empty,
+    /// stale, too short, or with a hole where the Mac was asleep or offline.
+    func needsSync(now: Date = Date()) -> Bool {
+        let current = now.timeIntervalSince1970
+        guard let newest = samples.last else { return true }
+        if current - newest.t > 600 { return true }
+        if let oldest = samples.first, oldest.t > current - window + 1800 { return true }
+        var previous: Double?
+        for sample in samples {
+            if let prev = previous, sample.t - prev > 1200 { return true }
+            previous = sample.t
+        }
+        return false
+    }
+
+    /// Fetch and merge whenever the window has a hole — after sleep, after a network
+    /// drop, or on a cold start. Cheap enough to retry every few minutes.
+    func resync(force: Bool = false) {
+        if !force, !needsSync() { return }
         guard !backfilling else { return }
         backfilling = true
 
@@ -86,6 +102,10 @@ final class FeeHistory {
         }
     }
 
+    func backfillIfNeeded() {
+        resync()
+    }
+
     /// Merge: bucket both sets to 5 minute slots so live and backfilled points do
     /// not double up, and let live samples win inside their bucket.
     private func seed(_ points: [FeeRatePoint], now: Date) {
@@ -93,7 +113,7 @@ final class FeeHistory {
         var buckets: [Int: FeeSample] = [:]
 
         for point in points where point.timestamp >= cutoff {
-            buckets[Int(point.timestamp / 300)] = FeeSample(t: point.timestamp, fee: point.avgFee_90)
+            buckets[Int(point.timestamp / 300)] = FeeSample(t: point.timestamp, fee: point.avgFee_50)
         }
         for sample in samples where sample.t >= cutoff {
             buckets[Int(sample.t / 300)] = sample

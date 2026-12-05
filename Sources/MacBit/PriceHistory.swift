@@ -48,8 +48,16 @@ final class PriceHistory {
     }
 
     func needsSeed(now: Date = Date()) -> Bool {
-        guard let last = samples.last else { return true }
-        return now.timeIntervalSince1970 - last.t > 600
+        let current = now.timeIntervalSince1970
+        guard let newest = samples.last else { return true }
+        if current - newest.t > 600 { return true }
+        if let oldest = samples.first, oldest.t > current - window + 1800 { return true }
+        var previous: Double?
+        for sample in samples {
+            if let prev = previous, sample.t - prev > 1200 { return true }
+            previous = sample.t
+        }
+        return false
     }
 
     /// Merge backfilled points with live ones, 5 minute buckets, live wins.
