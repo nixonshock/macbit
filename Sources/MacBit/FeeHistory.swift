@@ -20,7 +20,7 @@ final class FeeHistory {
     private let maxSamples = 600
 
     /// Called whenever the series changes, on the main thread.
-    var onUpdate: (([Double]) -> Void)?
+    var onUpdate: (([FeeSample]) -> Void)?
 
     init() {
         load()
@@ -46,7 +46,7 @@ final class FeeHistory {
             lastSave = now
             save()
         }
-        onUpdate?(values)
+        onUpdate?(samples)
     }
 
     private func purge(now: Double = Date().timeIntervalSince1970) {
@@ -57,7 +57,7 @@ final class FeeHistory {
             samples.removeFirst(samples.count - maxSamples)
         }
         if samples.count != before {
-            onUpdate?(values)
+            onUpdate?(samples)
         }
     }
 
@@ -97,7 +97,7 @@ final class FeeHistory {
         samples = buckets.values.sorted { $0.t < $1.t }
         purge()
         save()
-        onUpdate?(values)
+        onUpdate?(samples)
     }
 
     // MARK: - Persistence

@@ -3,6 +3,7 @@ import AppKit
 
 final class NotchUI: ObservableObject {
     @Published var expanded = false
+    @Published var expandedChart = false
 
     /// Persisted: reopening the notch should look the way it was left, not always
     /// snap back to the compact one-line feed.
@@ -308,59 +309,119 @@ struct NotchStats: View {
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
+                Button(action: { ui.expandedChart.toggle() }) {
+                    Image(systemName: ui.expandedChart ? "minus.magnifyingglass" : "plus.magnifyingglass")
+                        .font(.system(size: 10, weight: .semibold))
+                        .frame(width: 20, height: 18)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(ui.expandedChart ? "Smaller chart" : "Bigger chart")
             }
 
-            if store.feeSeries.count > 1 {
-                FeeSparkline(samples: store.feeSeries)
-                    .frame(height: 30)
+            if store.feeSamples.count > 1 {
+                FeeChartView(samples: store.feeSamples, expanded: ui.expandedChart)
             } else {
                 Text("Collecting fee history\u{2026}")
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(height: 30)
+                    .frame(height: 34)
             }
         }
     }
 
     private var rangeLabel: String {
-        let series = store.feeSeries
-        guard let low = series.min(), let high = series.max() else { return "" }
+        let fees = store.feeSamples.map { $0.fee }
+        guard let low = fees.min(), let high = fees.max() else { return "" }
         return "\(Int(low.rounded()))\u{2013}\(Int(high.rounded())) sat/vB"
     }
 }
 
-/// Four hour fee-rate sparkline. Scaled to its own min/max, so a quiet market at
-/// 1–2 sat/vB still shows shape instead of a flat line at the bottom.
-struct FeeSparkline: View {
-    let samples: [Double]
+/// Four hour fee-rate chart with axes. Compact mode shows the high/low and the
+/// window hours; expanded mode adds gridlines, a mid label and hourly ticks.
+struct FeeChartView: View {
+    let samples: [FeeSample]
+    var expanded: Bool
+
+    private let window: Double = 4 * 3600
+
+    private var fees: [Double] { samples.map { $0.fee } }
+    private var low: Double { max(fees.min() ?? 0, 0) }
+    private var high: Double { max(fees.max() ?? 1, low + 1) }
+    private var now: Double { Date().timeIntervalSince1970 }
 
     var body: some View {
+        VStack(spacing: 3) {
+            HStack(alignment: .top, spacing: 5) {
+                yLabels
+                plot
+            }
+            xLabels
+                .padding(.leading, 33)
+        }
+    }
+
+    private var yLabels: some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            Text(short(high))
+            if expanded {
+                Spacer(minLength: 0)
+                Text(short((high + low) / 2))
+            }
+            Spacer(minLength: 0)
+            Text(short(low))
+        }
+        .font(.system(size: 8))
+        .foregroundStyle(.secondary)
+        .monospacedDigit()
+        .frame(width: 28, height: expanded ? 150 : 34, alignment: .trailing)
+    }
+
+    private var plot: some View {
         Canvas { context, size in
             guard samples.count > 1 else { return }
-            let low = samples.min() ?? 0
-            let high = samples.max() ?? 1
+            let start = now - window
             let span = max(high - low, 1)
-            let inset: CGFloat = 2
-            let usable = max(size.height - inset * 2, 1)
 
-            func point(_ index: Int) -> CGPoint {
-                let x = size.width * CGFloat(index) / CGFloat(samples.count - 1)
-                let ratio = CGFloat((samples[index] - low) / span)
-                return CGPoint(x: x, y: size.height - inset - ratio * usable)
+            func point(_ sample: FeeSample) -> CGPoint {
+                let xRatio = min(max((sample.t - start) / window, 0), 1)
+                let yRatio = min(max((sample.fee - low) / span, 0), 1)
+                return CGPoint(
+                    x: size.width * CGFloat(xRatio),
+                    y: size.height - 2 - CGFloat(yRatio) * (size.height - 4)
+                )
             }
 
+            if expanded {
+                for step in 1...3 {
+                    let y = size.height * CGFloat(step) / 4
+                    var rule = Path()
+                    rule.move(to: CGPoint(x: 0, y: y))
+                    rule.addLine(to: CGPoint(x: size.width, y: y))
+                    context.stroke(rule, with: .color(Color.white.opacity(0.07)), lineWidth: 0.5)
+
+                    let x = size.width * CGFloat(step) / 4
+                    var column = Path()
+                    column.move(to: CGPoint(x: x, y: 0))
+                    column.addLine(to: CGPoint(x: x, y: size.height))
+                    context.stroke(column, with: .color(Color.white.opacity(0.07)), lineWidth: 0.5)
+                }
+            }
+
+            guard let first = samples.first, let last = samples.last else { return }
+
             var line = Path()
-            line.move(to: point(0))
-            for index in 1..<samples.count {
-                line.addLine(to: point(index))
+            line.move(to: point(first))
+            for sample in samples.dropFirst() {
+                line.addLine(to: point(sample))
             }
 
             var area = Path()
             area.move(to: CGPoint(x: 0, y: size.height))
-            area.addLine(to: point(0))
-            for index in 1..<samples.count {
-                area.addLine(to: point(index))
+            area.addLine(to: point(first))
+            for sample in samples.dropFirst() {
+                area.addLine(to: point(sample))
             }
             area.addLine(to: CGPoint(x: size.width, y: size.height))
             area.closeSubpath()
@@ -370,9 +431,42 @@ struct FeeSparkline: View {
                 startPoint: CGPoint(x: 0, y: 0),
                 endPoint: CGPoint(x: 0, y: size.height)
             ))
-            context.stroke(line, with: .color(Color.green.opacity(0.85)), lineWidth: 1.4)
+            context.stroke(line, with: .color(Color.green.opacity(0.9)), lineWidth: expanded ? 1.6 : 1.4)
+
+            let dot = point(last)
+            let marker = Path(ellipseIn: CGRect(x: dot.x - 2, y: dot.y - 2, width: 4.5, height: 4.5))
+            context.fill(marker, with: .color(Color.green))
         }
+        .frame(height: expanded ? 150 : 34)
         .background(Color.white.opacity(0.04))
         .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+    }
+
+    private var xLabels: some View {
+        HStack(spacing: 0) {
+            Text("\u{2212}4h")
+            Spacer(minLength: 2)
+            if expanded {
+                Text("\u{2212}3h")
+                Spacer(minLength: 2)
+            }
+            Text("\u{2212}2h")
+            Spacer(minLength: 2)
+            if expanded {
+                Text("\u{2212}1h")
+                Spacer(minLength: 2)
+            }
+            Text("now")
+        }
+        .font(.system(size: 8))
+        .foregroundStyle(.secondary)
+        .monospacedDigit()
+    }
+
+    private func short(_ value: Double) -> String {
+        if value >= 100 {
+            return String(Int(value.rounded()))
+        }
+        return String(format: "%.0f", value)
     }
 }

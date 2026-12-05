@@ -49,8 +49,8 @@ final class StatsStore: ObservableObject {
     @Published private(set) var lastUpdated: Date?
     @Published private(set) var lastError: String?
     @Published private(set) var isLoading = false
-    /// Fee-rate series for the notch sparkline, mirrored from FeeHistory.
-    @Published private(set) var feeSeries: [Double] = []
+    /// Fee-rate series for the notch chart, mirrored from FeeHistory.
+    @Published private(set) var feeSamples: [FeeSample] = []
 
     private var timer: Timer?
     private var lastAttempt: Date?
@@ -65,12 +65,12 @@ final class StatsStore: ObservableObject {
     private var highFeeFired = false
 
     init() {
-        feeHistory.onUpdate = { [weak self] values in
+        feeHistory.onUpdate = { [weak self] samples in
             DispatchQueue.main.async {
-                self?.feeSeries = values
+                self?.feeSamples = samples
             }
         }
-        feeSeries = feeHistory.values
+        feeSamples = feeHistory.samples
         feeHistory.backfillIfNeeded()
 
         DispatchQueue.main.async { [weak self] in
