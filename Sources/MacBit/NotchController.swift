@@ -20,6 +20,7 @@ final class NotchController {
     private var enabled = false
     private var isShown = false
     private var sleeping = false
+    private var lastLayout = Date.distantPast
 
     private let panelWidth: CGFloat = 420
 
@@ -55,7 +56,14 @@ final class NotchController {
         ui.objectWillChange
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
-                DispatchQueue.main.async { self?.layout() }
+                // Two passes: the first runs before SwiftUI has swapped the
+                // subtree (stats <-> settings), so measuring once reports the old
+                // content and the panel collapses for a frame. The second pass
+                // measures what is actually on screen.
+                DispatchQueue.main.async {
+                    self?.layout()
+                    DispatchQueue.main.async { self?.layout() }
+                }
             }
             .store(in: &cancellables)
     }
@@ -129,7 +137,12 @@ final class NotchController {
         content.layoutSubtreeIfNeeded()
         let fitting = content.fittingSize
         let available = screen.visibleFrame.height - 24
-        let height = min(max(fitting.height > 60 ? fitting.height : 110, 60), available)
+        var height = fitting.height > 60 ? fitting.height : 110
+        // A ScrollView-hosted settings sheet can measure short before it has been
+        // laid out; falling back to a fixed height keeps it on screen instead of
+        // collapsing the panel and tripping the hover-out hide.
+        if ui.expanded && height < 380 { height = 540 }
+        height = min(max(height, 60), available)
         let inset = topInset(screen)
         let frame = NSRect(
             x: screen.frame.midX - panelWidth / 2,
@@ -138,6 +151,7 @@ final class NotchController {
             height: height
         )
         panel.setFrame(frame, display: true)
+        lastLayout = Date()
     }
 
     // MARK: - Show / hide
@@ -148,6 +162,10 @@ final class NotchController {
         if hoverZone(screen).contains(mouse) {
             show()
         } else if isShown && !panel.frame.contains(mouse) {
+            // Grace period: a state change can move or resize the panel between
+            // two polls, and hiding on that frame would undo the click that
+            // caused it.
+            guard Date().timeIntervalSince(lastLayout) > 0.8 else { return }
             hide()
         }
     }
@@ -158,6 +176,8 @@ final class NotchController {
         layout()
         panel.orderFrontRegardless()
         isShown = true
+        // SwiftUI only settles its final size once the window is on screen.
+        layout()
     }
 
     private func hide() {
