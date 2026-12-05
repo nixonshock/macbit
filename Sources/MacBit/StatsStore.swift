@@ -182,6 +182,12 @@ final class StatsStore: ObservableObject {
     }
 
     private func apply(_ snapshot: Snapshot) {
+        // Price first: the new-block notification quotes the price at the block,
+        // and a stale or nil price would drop it from the title.
+        if let price = snapshot.price {
+            evaluatePriceAlert(price)
+            self.price = price
+        }
         if let block = snapshot.block {
             evaluateAlerts(block)
             blockStore.record(height: block.height, at: block.timestamp)
@@ -194,10 +200,6 @@ final class StatsStore: ObservableObject {
         }
         if let mempool = snapshot.mempool { self.mempool = mempool }
         if let difficulty = snapshot.difficulty { self.difficulty = difficulty }
-        if let price = snapshot.price {
-            evaluatePriceAlert(price)
-            self.price = price
-        }
 
         if snapshot.failures.isEmpty {
             lastError = nil
@@ -217,11 +219,11 @@ final class StatsStore: ObservableObject {
         let wantsDifficulty = defaults.bool(forKey: Prefs.notifyDifficulty)
 
         if let previous = lastHeight, block.height > previous, wantsBlock {
-            let count = Fmt.grouped(block.tx_count)
-            Alerts.shared.post(
-                title: "Block \(Fmt.grouped(block.height))",
-                body: "\(count) transactions confirmed."
-            )
+            var title = "Block " + Fmt.grouped(block.height)
+            if let price = self.price {
+                title += " (" + Fmt.fiatValue(price.fiatPerBtc, currency: price.currency) + ")"
+            }
+            Alerts.shared.post(title: title, body: "\(Fmt.grouped(block.tx_count)) transactions")
         }
 
         if let previous = lastDifficulty, previous > 0, let current = block.difficulty {
