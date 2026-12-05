@@ -27,46 +27,43 @@ struct PanelView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 8) {
-            Text("Bitcoin").font(.system(size: 13, weight: .semibold))
+        HStack(spacing: 6) {
+            if ui.showSettings {
+                IconButton(symbol: "chevron.left", help: "Back to stats") {
+                    ui.showSettings = false
+                }
+            }
+            Text(ui.showSettings ? "Settings" : "Bitcoin")
+                .font(Theme.title)
             Spacer(minLength: 8)
             if store.isLoading {
                 ProgressView().controlSize(.mini).scaleEffect(0.7)
             }
-            Button(action: { ui.showSettings.toggle() }) {
-                Image(systemName: ui.showSettings ? "chevron.left" : "slider.horizontal.3")
-                    .font(.system(size: 12))
-                    .frame(width: 18, height: 18)
-            }
-            .buttonStyle(.plain)
-            .help(ui.showSettings ? "Back to stats" : "Choose what the menu bar shows")
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, Theme.inset)
         .padding(.top, 10)
-        .padding(.bottom, 8)
+        .padding(.bottom, 6)
     }
 
+    /// Same right-hand control cluster as the notch footer: refresh, settings, quit.
     private var footer: some View {
-        HStack(spacing: 10) {
-            if let updated = store.lastUpdated {
-                Text("Updated " + Fmt.ago(updated))
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-            } else {
-                Text("Updating\u{2026}")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-            }
+        HStack(spacing: 4) {
+            Text(store.lastUpdated.map { "Updated " + Fmt.ago($0) } ?? "Updating\u{2026}")
+                .font(Theme.caption)
+                .foregroundStyle(.secondary)
             Spacer(minLength: 8)
-            Button("Refresh") { store.refresh() }
-                .buttonStyle(.plain)
-                .font(.system(size: 11))
-            Button("Quit") { NSApplication.shared.terminate(nil) }
-                .buttonStyle(.plain)
-                .font(.system(size: 11))
+            IconButton(symbol: "arrow.clockwise", help: "Refresh now") {
+                store.refresh()
+            }
+            IconButton(symbol: "slider.horizontal.3", help: "Settings") {
+                ui.showSettings.toggle()
+            }
+            IconButton(symbol: "power", help: "Quit MacBit") {
+                NSApplication.shared.terminate(nil)
+            }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
+        .padding(.horizontal, Theme.inset)
+        .padding(.vertical, 6)
     }
 }
 
@@ -81,16 +78,16 @@ struct StatRow: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(label)
-                    .font(.system(size: 12))
+                    .font(Theme.rowLabel)
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 8)
                 Text(value)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(Theme.rowValue)
                     .monospacedDigit()
             }
             if let caption = caption, !caption.isEmpty {
                 Text(caption)
-                    .font(.system(size: 11))
+                    .font(Theme.caption)
                     .foregroundStyle(.tertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -104,98 +101,29 @@ struct StatsContent: View {
     @AppStorage(Prefs.feeTier) private var feeTier: String = "fastest"
     @AppStorage(Prefs.feeDisplay) private var feeDisplay: String = "fastest"
 
+    private var values: Values {
+        Values(store: store, satsMode: satsMode, feeTier: feeTier, feeDisplay: feeDisplay)
+    }
+
+    /// Same order as the notch: block, fee, price, then the three secondary rows.
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            StatRow(label: "Block", value: blockValue, caption: blockCaption)
-            StatRow(label: "Fees", value: feeValue, caption: feeCaption)
-            StatRow(label: "Mempool", value: mempoolValue, caption: mempoolCaption)
-            StatRow(label: "Difficulty", value: difficultyValue, caption: difficultyCaption)
-            StatRow(label: "Halving", value: halvingValue, caption: halvingCaption)
-            StatRow(label: "Price", value: priceValue, caption: priceCaption)
+        VStack(alignment: .leading, spacing: Theme.rowSpacing) {
+            StatRow(label: "Block", value: values.blockText, caption: values.blockCaption)
+            StatRow(label: "Fee", value: values.feeText, caption: values.feeCaption)
+            StatRow(label: "Price", value: values.priceText, caption: values.priceCaption)
+            StatRow(label: "Halving", value: values.halvingDays, caption: values.halvingCaption)
+            StatRow(label: "Mempool", value: values.mempoolFull, caption: values.mempoolCaption)
+            StatRow(label: "Difficulty", value: values.difficultyText, caption: values.difficultyCaption)
 
             if let error = store.lastError {
                 Text(error)
-                    .font(.system(size: 11))
+                    .font(Theme.caption)
                     .foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, Theme.inset)
         .padding(.vertical, 10)
-    }
-
-    private var blockValue: String {
-        guard let block = store.block else { return "\u{2014}" }
-        return Fmt.grouped(block.height)
-    }
-
-    private var blockCaption: String? {
-        guard let block = store.block else { return nil }
-        return "\(block.tx_count) tx \u{00B7} mined " + Fmt.ago(block.minedAt)
-    }
-
-    private var feeValue: String {
-        guard let fees = store.fees else { return "\u{2014}" }
-        return Bitcoin.feeLabel(fees, tier: feeTier, display: feeDisplay)
-    }
-
-    private var feeCaption: String? {
-        guard let fees = store.fees else { return nil }
-        return "fastest \(fees.fastestFee) \u{00B7} 30m \(fees.halfHourFee) \u{00B7} 1h \(fees.hourFee) \u{00B7} econ \(fees.economyFee)"
-    }
-
-    private var mempoolValue: String {
-        guard let mempool = store.mempool else { return "\u{2014}" }
-        return Fmt.grouped(mempool.count) + " tx"
-    }
-
-    private var mempoolCaption: String? {
-        guard let mempool = store.mempool else { return nil }
-        return String(format: "%.1f MvB backlog", mempool.vsize / 1_000_000)
-    }
-
-    private var difficultyValue: String {
-        guard let difficulty = store.difficulty else { return "\u{2014}" }
-        return Fmt.signedPercent(difficulty.difficultyChange)
-    }
-
-    private var difficultyCaption: String? {
-        guard let difficulty = store.difficulty else { return nil }
-        let days = Fmt.daysFromBlocks(difficulty.remainingBlocks)
-        return "in \(Fmt.grouped(difficulty.remainingBlocks)) blocks (~\(days)d, \(Int(difficulty.progressPercent))% done)"
-    }
-
-    private var halvingValue: String {
-        guard let block = store.block else { return "\u{2014}" }
-        let halving = Bitcoin.halving(next: block.height)
-        return "\(halving.daysLeft) days"
-    }
-
-    private var halvingCaption: String? {
-        guard let block = store.block else { return nil }
-        let halving = Bitcoin.halving(next: block.height)
-        return "\(Fmt.grouped(halving.blocksLeft)) blocks left \u{00B7} block \(Fmt.grouped(halving.blockHeight)) \u{00B7} ~" + Fmt.monthYear(halving.estimatedDate)
-    }
-
-    private var priceValue: String {
-        guard let price = store.price else { return "\u{2014}" }
-        if satsMode {
-            return Fmt.satsPerFiat(price.fiatPerBtc, currency: price.currency)
-        }
-        return Fmt.fiatValue(price.fiatPerBtc, currency: price.currency)
-    }
-
-    private var priceCaption: String? {
-        guard let price = store.price else { return nil }
-        var pieces: [String] = []
-        if satsMode {
-            pieces.append(Fmt.fiatValue(price.fiatPerBtc, currency: price.currency) + "/BTC")
-        }
-        if let change = price.change24h {
-            pieces.append("24h " + Fmt.signedPercent(change))
-        }
-        pieces.append(price.source)
-        return pieces.joined(separator: " \u{00B7} ")
     }
 }
 
@@ -301,9 +229,7 @@ struct SettingsContent: View {
                 .frame(width: 120)
             }
 
-            Text("MENU BAR ITEMS")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.secondary)
+            SectionHeader(text: "MENU BAR ITEMS")
 
             VStack(alignment: .leading, spacing: 5) {
                 ForEach(order) { segment in
@@ -312,39 +238,27 @@ struct SettingsContent: View {
                             .toggleStyle(.checkbox)
                             .labelsHidden()
                         Text(segment.title)
-                            .font(.system(size: 13))
+                            .font(Theme.body)
                         Spacer(minLength: 4)
-                        Button(action: { move(segment, by: -1) }) {
-                            Image(systemName: "chevron.up")
-                                .font(.system(size: 11, weight: .semibold))
-                                .frame(width: 22, height: 18)
-                                .contentShape(Rectangle())
+                        IconButton(symbol: "chevron.up", help: "Move left", size: 11) {
+                            move(segment, by: -1)
                         }
-                        .buttonStyle(.plain)
                         .disabled(order.first == segment)
-                        .help("Move left")
-                        Button(action: { move(segment, by: 1) }) {
-                            Image(systemName: "chevron.down")
-                                .font(.system(size: 11, weight: .semibold))
-                                .frame(width: 22, height: 18)
-                                .contentShape(Rectangle())
+                        IconButton(symbol: "chevron.down", help: "Move right", size: 11) {
+                            move(segment, by: 1)
                         }
-                        .buttonStyle(.plain)
                         .disabled(order.last == segment)
-                        .help("Move right")
                     }
                 }
             }
 
             Text("Order runs left to right in the menu bar.")
-                .font(.system(size: 11))
+                .font(Theme.caption)
                 .foregroundStyle(.secondary)
 
             Divider()
 
-            Text("NOTIFICATIONS")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.secondary)
+            SectionHeader(text: "NOTIFICATIONS")
 
             VStack(alignment: .leading, spacing: 6) {
                 Toggle("New block found", isOn: $notifyNewBlock)
@@ -366,82 +280,74 @@ struct SettingsContent: View {
                 }
             }
             .toggleStyle(.checkbox)
-            .font(.system(size: 13))
+            .font(Theme.body)
 
             HStack(spacing: 8) {
                 if alerts.denied {
                     Text("Blocked in System Settings \u{203A} Notifications")
-                        .font(.system(size: 10))
+                        .font(Theme.micro)
                         .foregroundStyle(.orange)
                 }
                 Spacer(minLength: 0)
                 Button("Send test") { alerts.test() }
-                    .font(.system(size: 12))
+                    .font(Theme.rowLabel)
             }
 
             Divider()
 
-            Text("WATCHED ADDRESSES")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.secondary)
+            SectionHeader(text: "WATCHED ADDRESSES")
 
             HStack(spacing: 5) {
                 TextField("address", text: $draft.address)
                     .textFieldStyle(.roundedBorder)
-                    .font(.system(size: 12))
+                    .font(Theme.rowLabel)
                 TextField("label", text: $draft.label)
                     .textFieldStyle(.roundedBorder)
-                    .font(.system(size: 12))
+                    .font(Theme.rowLabel)
                     .frame(width: 70)
                 Button("Add") {
                     addresses.add(draft.address, label: draft.label)
                     draft.address = ""
                     draft.label = ""
                 }
-                .font(.system(size: 12))
+                .font(Theme.rowLabel)
             }
 
             if addresses.addresses.isEmpty {
                 Text("Add an address to watch it for transactions.")
-                    .font(.system(size: 11))
+                    .font(Theme.caption)
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(addresses.addresses) { item in
                     HStack(spacing: 6) {
                         Text(item.label)
-                            .font(.system(size: 12))
+                            .font(Theme.rowLabel)
                             .lineLimit(1)
                         Spacer(minLength: 4)
                         Text(balanceText(item.address))
-                            .font(.system(size: 12))
+                            .font(Theme.rowLabel)
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
-                        Button(action: { addresses.remove(item.address) }) {
-                            Image(systemName: "xmark.circle.fill")
-                                .font(.system(size: 11))
-                                .frame(width: 18, height: 16)
-                                .contentShape(Rectangle())
+                        IconButton(symbol: "xmark.circle.fill", help: "Stop watching", size: 11) {
+                            addresses.remove(item.address)
                         }
-                        .buttonStyle(.plain)
                     }
                 }
             }
 
             if let error = addresses.lastError {
                 Text(error)
-                    .font(.system(size: 10))
+                    .font(Theme.micro)
                     .foregroundStyle(.orange)
             }
 
             Divider()
 
-            Text("NOTCH NEWS")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.secondary)
+            SectionHeader(text: "NOTCH NEWS")
 
             Toggle("Bitcoin Magazine headlines", isOn: $newsInNotch)
                 .toggleStyle(.checkbox)
-                .font(.system(size: 13))
+                .font(Theme.body)
 
             Divider()
 
@@ -470,7 +376,7 @@ struct SettingsContent: View {
             Text(feeDisplay == "all"
                  ? "L = low priority (1h), M = medium (30m), H = high (next block)."
                  : "Fee tier chooses which of mempool.space's estimates is shown.")
-                .font(.system(size: 11))
+                .font(Theme.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -498,19 +404,17 @@ struct SettingsContent: View {
 
             Toggle("Price shown in sats per \(currency)", isOn: $satsMode)
                 .toggleStyle(.checkbox)
-                .font(.system(size: 12))
+                .font(Theme.rowLabel)
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Theme.insetWide)
         .padding(.vertical, 12)
     }
 
     private var preview: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("MENU BAR NOW")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.secondary)
+            SectionHeader(text: "MENU BAR NOW")
             Text(LabelBuilder.text(store: store, prefs: LabelPrefs.current()))
-                .font(.system(size: 12))
+                .font(Theme.rowLabel)
                 .monospacedDigit()
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -524,7 +428,7 @@ struct SettingsContent: View {
 
     private func settingRow<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
         HStack(spacing: 8) {
-            Text(label).font(.system(size: 12))
+            Text(label).font(Theme.rowLabel)
             Spacer(minLength: 8)
             content()
         }
@@ -541,20 +445,20 @@ struct SettingsContent: View {
             Spacer(minLength: 2)
             trailing()
         }
-        .font(.system(size: 13))
+        .font(Theme.body)
     }
 
     private func numberField(_ value: Binding<Int>, width: CGFloat) -> some View {
         TextField("", value: value, format: .number)
             .textFieldStyle(.roundedBorder)
             .multilineTextAlignment(.trailing)
-            .font(.system(size: 12))
+            .font(Theme.rowLabel)
             .frame(width: width)
     }
 
     private func unit(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 10))
+            .font(Theme.micro)
             .foregroundStyle(.secondary)
     }
 

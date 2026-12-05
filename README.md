@@ -60,6 +60,14 @@ list icon  expand all five headlines at once, click one to open it
 
 Feed is fetched every 10 minutes, and only while the notch is in use.
 
+## One visual language
+
+`Theme.swift` holds the type ramp, icon hit areas, spacing and the shared
+`IconButton` / `SectionHeader` controls, plus `Values`, which formats every number
+once. The popover and the notch therefore show the same numbers in the same order
+(block, fee, price, halving, mempool, difficulty) with the same footer cluster
+(refresh, settings, quit) — the notch only shortens the strings.
+
 ## Fee chart
 
 The notch HUD carries a 4 hour chart of the fastest fee, with time on the x-axis
