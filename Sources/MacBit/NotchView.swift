@@ -184,9 +184,19 @@ struct NotchStats: View {
                                             Spacer(minLength: 0)
                                         }
                                         .contentShape(Rectangle())
-                                        .background(pair.element.id == news.current?.id
-                                                    ? Color.white.opacity(0.08)
-                                                    : Color.clear)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                                .fill(pair.element.id == news.current?.id
+                                                      ? Color.white.opacity(0.06)
+                                                      : Color.clear)
+                                        )
+                                        .overlay(alignment: .leading) {
+                                            if pair.element.id == news.current?.id {
+                                                RoundedRectangle(cornerRadius: 1)
+                                                    .fill(Color.orange.opacity(0.85))
+                                                    .frame(width: 2)
+                                            }
+                                        }
                                     }
                                     .buttonStyle(.plain)
                                 }

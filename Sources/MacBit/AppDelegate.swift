@@ -38,6 +38,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
         let pop = NSPopover()
         pop.behavior = .transient
+        // The notch HUD is always dark; a light-mode popover next to it reads as a
+        // white box. One visual language means the dialog is dark too.
+        pop.appearance = NSAppearance(named: .darkAqua)
         pop.animates = false
         pop.delegate = self
         pop.contentViewController = NSHostingController(
