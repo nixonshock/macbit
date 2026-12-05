@@ -53,6 +53,24 @@ struct IconButton: View {
     }
 }
 
+/// Checkbox whose label is part of the control. macOS leaves a checkbox label
+/// inert — the text looks clickable and does nothing.
+struct CheckToggle: View {
+    let title: String
+    @Binding var isOn: Bool
+    var font: Font = Theme.body
+
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            Text(title)
+                .font(font)
+                .contentShape(Rectangle())
+                .onTapGesture { isOn.toggle() }
+        }
+        .toggleStyle(.checkbox)
+    }
+}
+
 /// Settings section header, identical in both shells.
 struct SectionHeader: View {
     let text: String
@@ -112,7 +130,8 @@ struct Values {
 
     var feeCaption: String? {
         guard let fees else { return nil }
-        return "fastest \(fees.fastestFee) \u{00B7} 30m \(fees.halfHourFee) \u{00B7} 1h \(fees.hourFee) \u{00B7} econ \(fees.economyFee)"
+        return "next " + Bitcoin.feeRate(fees.fastest) + " \u{00B7} 30m " + Bitcoin.feeRate(fees.halfHour)
+            + " \u{00B7} 1h " + Bitcoin.feeRate(fees.hour) + " \u{00B7} econ " + Bitcoin.feeRate(fees.economy)
     }
 
     // Price

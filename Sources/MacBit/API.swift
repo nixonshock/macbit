@@ -37,8 +37,28 @@ enum API {
         return tip
     }
 
+    /// Fees as mempool.space shows them: medianFee of the first projected block is
+    /// the "next block" number on the site, then ~30 min and ~1 h from the 3rd and
+    /// 6th projections. Economy comes from the recommended ladder.
     static func recommendedFees() async throws -> FeeEstimates {
-        try await decode("https://mempool.space/api/v1/fees/recommended", as: FeeEstimates.self)
+        let blocks = try await decode(
+            "https://mempool.space/api/v1/fees/mempool-blocks",
+            as: [ProjectedBlock].self
+        )
+        guard let next = blocks.first else { throw APIError.badPayload }
+        let ladder = try? await decode(
+            "https://mempool.space/api/v1/fees/recommended",
+            as: RecommendedFees.self
+        )
+        func median(_ index: Int) -> Double {
+            blocks.indices.contains(index) ? blocks[index].medianFee : next.medianFee
+        }
+        return FeeEstimates(
+            fastest: next.medianFee,
+            halfHour: median(2),
+            hour: median(5),
+            economy: Double(ladder?.economyFee ?? max(next.medianFee, 1))
+        )
     }
 
     static func mempool() async throws -> MempoolStats {

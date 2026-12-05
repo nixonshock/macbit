@@ -195,7 +195,7 @@ final class StatsStore: ObservableObject {
         }
         if let fees = snapshot.fees {
             evaluateFeeAlerts(fees)
-            feeHistory.record(Double(fees.fastestFee))
+            feeHistory.record(fees.fastest)
             self.fees = fees
         }
         if let mempool = snapshot.mempool { self.mempool = mempool }
@@ -274,11 +274,11 @@ final class StatsStore: ObservableObject {
 
         if defaults.bool(forKey: Prefs.feeDropAlert) {
             let target = max(1, defaults.integer(forKey: Prefs.feeDropTarget))
-            if fees.fastestFee <= target {
+            if fees.fastest <= Double(target) {
                 if !feeDropFired {
                     feeDropFired = true
                     Alerts.shared.post(
-                        title: "Fees down to \(fees.fastestFee) sat/vB",
+                        title: "Fees down to " + Bitcoin.feeRate(fees.fastest) + " sat/vB",
                         body: "At or below your \(target) sat/vB target \u{2014} time to send."
                     )
                 }
@@ -289,11 +289,11 @@ final class StatsStore: ObservableObject {
 
         if defaults.bool(forKey: Prefs.highFeeAlert) {
             let threshold = max(1, defaults.integer(forKey: Prefs.highFeeThreshold))
-            if fees.fastestFee >= threshold {
+            if fees.fastest >= Double(threshold) {
                 if !highFeeFired {
                     highFeeFired = true
                     Alerts.shared.post(
-                        title: "Fee market hot: \(fees.fastestFee) sat/vB",
+                        title: "Fee market hot: " + Bitcoin.feeRate(fees.fastest) + " sat/vB",
                         body: "Above your \(threshold) sat/vB threshold."
                     )
                 }

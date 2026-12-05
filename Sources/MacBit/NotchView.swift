@@ -444,10 +444,7 @@ struct FeeChartView: View {
     }
 
     private func short(_ value: Double) -> String {
-        if value >= 100 {
-            return String(Int(value.rounded()))
-        }
-        return String(format: "%.0f", value)
+        Bitcoin.feeRate(value)
     }
 }
 

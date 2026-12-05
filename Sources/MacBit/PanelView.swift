@@ -246,6 +246,8 @@ struct SettingsContent: View {
                             .labelsHidden()
                         Text(segment.title)
                             .font(Theme.body)
+                            .contentShape(Rectangle())
+                            .onTapGesture { toggleBinding(segment).wrappedValue.toggle() }
                         Spacer(minLength: 4)
                         IconButton(symbol: "chevron.up", help: "Move left", size: 11) {
                             move(segment, by: -1)
@@ -268,8 +270,8 @@ struct SettingsContent: View {
             SectionHeader(text: "NOTIFICATIONS")
 
             VStack(alignment: .leading, spacing: 6) {
-                Toggle("New block found", isOn: $notifyNewBlock)
-                Toggle("Difficulty adjustment", isOn: $notifyDifficulty)
+                CheckToggle(title: "New block found", isOn: $notifyNewBlock)
+                CheckToggle(title: "Difficulty adjustment", isOn: $notifyDifficulty)
                 eventRow("Price move", isOn: $priceMoveAlert) {
                     numberField($priceMovePercent, width: 28)
                     unit("% / hour")
@@ -352,9 +354,7 @@ struct SettingsContent: View {
 
             SectionHeader(text: "NOTCH NEWS")
 
-            Toggle("Bitcoin Magazine headlines", isOn: $newsInNotch)
-                .toggleStyle(.checkbox)
-                .font(Theme.body)
+            CheckToggle(title: "Bitcoin Magazine headlines", isOn: $newsInNotch)
 
             Divider()
 
@@ -409,9 +409,7 @@ struct SettingsContent: View {
                 .frame(width: 120)
             }
 
-            Toggle("Price shown in sats per \(currency)", isOn: $satsMode)
-                .toggleStyle(.checkbox)
-                .font(Theme.rowLabel)
+            CheckToggle(title: "Price shown in sats per \(currency)", isOn: $satsMode)
         }
         .padding(.horizontal, Theme.insetWide)
         .padding(.vertical, 12)
@@ -446,9 +444,8 @@ struct SettingsContent: View {
         isOn: Binding<Bool>,
         @ViewBuilder trailing: () -> Content
     ) -> some View {
-        HStack(spacing: 5) {
-            Toggle(title, isOn: isOn)
-                .toggleStyle(.checkbox)
+        HStack(spacing: 6) {
+            CheckToggle(title: title, isOn: isOn)
             Spacer(minLength: 2)
             trailing()
         }

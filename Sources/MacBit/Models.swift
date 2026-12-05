@@ -2,11 +2,37 @@ import Foundation
 
 // MARK: - Network payloads
 
-struct FeeEstimates: Decodable {
+/// Fee rates from mempool.space. The headline numbers come from its own projected
+/// blocks (`/api/v1/fees/mempool-blocks`, `medianFee` per block) because that is
+/// what the site displays; `fees/recommended` only supplies the economy floor and
+/// a fallback. Rates are kept as doubles: a quiet mempool sits under 1 sat/vB and
+/// rounding that to an integer is what made the app disagree with the site.
+struct FeeEstimates {
+    let fastest: Double
+    let halfHour: Double
+    let hour: Double
+    let economy: Double
+
+    var fastestFee: Int { Int(max(fastest, 1).rounded()) }
+    var halfHourFee: Int { Int(max(halfHour, 1).rounded()) }
+    var hourFee: Int { Int(max(hour, 1).rounded()) }
+    var economyFee: Int { Int(max(economy, 1).rounded()) }
+}
+
+/// One entry of mempool.space's projected block list.
+struct ProjectedBlock: Decodable {
+    let medianFee: Double
+    let nTx: Int
+    let blockVSize: Double
+}
+
+/// mempool.space's priority ladder, used for the economy floor.
+struct RecommendedFees: Decodable {
     let fastestFee: Int
     let halfHourFee: Int
     let hourFee: Int
     let economyFee: Int
+    let minimumFee: Int
 }
 
 struct MempoolStats: Decodable {
@@ -83,19 +109,29 @@ enum Bitcoin {
 
     /// One string for both the menu bar and the notch: either the chosen tier, or
     /// the three mempool.space priorities in low → high order.
-    static func feeLabel(_ fees: FeeEstimates, tier: String, display: String) -> String {
-        if display == "all" {
-            return "L\(fees.hourFee) M\(fees.halfHourFee) H\(fees.fastestFee) sat/vB"
+    /// Prints a rate the way mempool.space does: whole satoshis once it rounds to
+    /// one, one decimal below that.
+    static func feeRate(_ value: Double) -> String {
+        let clamped = max(value, 0)
+        if clamped >= 10 || abs(clamped - clamped.rounded()) < 0.05 {
+            return String(Int(clamped.rounded()))
         }
-        return "\(Bitcoin.tier(fees, tier)) sat/vB"
+        return String(format: "%.1f", clamped)
     }
 
-    static func tier(_ fees: FeeEstimates, _ tier: String) -> Int {
+    static func feeLabel(_ fees: FeeEstimates, tier: String, display: String) -> String {
+        if display == "all" {
+            return "L\(feeRate(fees.hour)) M\(feeRate(fees.halfHour)) H\(feeRate(fees.fastest)) \u{00B7} sat/vB"
+        }
+        return feeRate(tierValue(fees, tier)) + " sat/vB"
+    }
+
+    static func tierValue(_ fees: FeeEstimates, _ tier: String) -> Double {
         switch tier {
-        case "halfHour": return fees.halfHourFee
-        case "hour": return fees.hourFee
-        case "economy": return fees.economyFee
-        default: return fees.fastestFee
+        case "halfHour": return fees.halfHour
+        case "hour": return fees.hour
+        case "economy": return fees.economy
+        default: return fees.fastest
         }
     }
 }
