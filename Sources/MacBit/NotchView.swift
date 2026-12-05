@@ -69,7 +69,7 @@ struct NotchContainer: View {
             .padding(.horizontal, Theme.insetWide)
             .padding(.top, 12)
 
-            SettingsContent(store: store, addresses: addresses, width: 420)
+            SettingsContent(store: store, addresses: addresses, news: news, width: 420)
         }
         .padding(.bottom, 10)
     }
@@ -133,6 +133,13 @@ struct NotchStats: View {
 
                     if news.items.count > 1 {
                         Text("\(news.index + 1)/\(news.items.count)")
+                            .font(Theme.axis)
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
+
+                    if let last = news.lastFetch {
+                        Text(Fmt.ago(last))
                             .font(Theme.axis)
                             .foregroundStyle(.secondary)
                             .monospacedDigit()

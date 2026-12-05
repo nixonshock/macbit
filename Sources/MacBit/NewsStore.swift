@@ -18,15 +18,23 @@ final class NewsStore: ObservableObject {
 
     @Published private(set) var items: [Headline] = []
     @Published private(set) var index = 0
+    /// When the feed last answered successfully — not when a request was started,
+    /// so a failing feed cannot look fresh.
+    @Published private(set) var lastFetch: Date?
+    @Published private(set) var lastError: String?
+    @Published private(set) var isFetching = false
 
     private let key = "newsItems"
+    private let lastFetchKey = "newsLastFetch"
     private var fetchTimer: Timer?
     private var rotateTimer: Timer?
-    private var lastFetch: Date?
     private var manualUntil: Date?
 
     init() {
         load()
+        if let stamp = UserDefaults.standard.object(forKey: lastFetchKey) as? Date {
+            lastFetch = stamp
+        }
     }
 
     /// Notch mode only. Turning it off tears both timers down.
@@ -88,17 +96,25 @@ final class NewsStore: ObservableObject {
 
     func refresh() {
         guard let url = URL(string: "https://bitcoinmagazine.com/feed") else { return }
+        guard !isFetching else { return }
+        isFetching = true
         var request = URLRequest(url: url)
         request.timeoutInterval = 20
         request.setValue("MacBit/0.6 (macOS)", forHTTPHeaderField: "User-Agent")
-        lastFetch = Date()
 
         Task {
             do {
                 let (data, _) = try await URLSession.shared.data(for: request)
                 let parsed = NewsStore.parse(data)
                 await MainActor.run {
-                    guard !parsed.isEmpty else { return }
+                    self.isFetching = false
+                    guard !parsed.isEmpty else {
+                        self.lastError = "Feed returned no headlines"
+                        return
+                    }
+                    self.lastError = nil
+                    self.lastFetch = Date()
+                    UserDefaults.standard.set(self.lastFetch, forKey: self.lastFetchKey)
                     let previousFirst = self.items.first?.id
                     // Newest first: what the feed just returned, then whatever we
                     // already had that is no longer in it. Capped at maxItems.
@@ -114,7 +130,12 @@ final class NewsStore: ObservableObject {
                     }
                 }
             } catch {
-                // A dead feed must not disturb the numbers above it.
+                // A dead feed must not disturb the numbers above it, but the settings
+                // pane has to be able to say why nothing arrived.
+                await MainActor.run {
+                    self.isFetching = false
+                    self.lastError = "Feed unreachable"
+                }
             }
         }
     }

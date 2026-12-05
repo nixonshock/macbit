@@ -41,7 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         pop.animates = false
         pop.delegate = self
         pop.contentViewController = NSHostingController(
-            rootView: PanelView(store: store, addresses: addresses, ui: panelUI)
+            rootView: PanelView(store: store, addresses: addresses, news: news, ui: panelUI)
         )
         popover = pop
 

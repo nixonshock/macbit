@@ -8,6 +8,7 @@ final class PanelUI: ObservableObject {
 struct PanelView: View {
     @ObservedObject var store: StatsStore
     @ObservedObject var addresses: AddressStore
+    @ObservedObject var news: NewsStore
     /// Owned by AppDelegate so a right click on the status item can open it on the
     /// settings pane.
     @ObservedObject var ui: PanelUI
@@ -17,7 +18,7 @@ struct PanelView: View {
             header
             Divider()
             if ui.showSettings {
-                SettingsContent(store: store, addresses: addresses, width: 340)
+                SettingsContent(store: store, addresses: addresses, news: news, width: 340)
             } else {
                 StatsContent(store: store)
             }
@@ -134,6 +135,7 @@ struct StatsContent: View {
 struct SettingsContent: View {
     @ObservedObject var store: StatsStore
     @ObservedObject var addresses: AddressStore
+    @ObservedObject var news: NewsStore
     var width: CGFloat
     @ObservedObject private var alerts = Alerts.shared
     @StateObject private var draft = AddressDraft()
@@ -180,6 +182,16 @@ struct SettingsContent: View {
         guard let index = list.firstIndex(where: { $0.segment == segment }) else { return }
         list[index].isOn = on
         menuLayout = MenuLayout.encode(list)
+    }
+
+    /// Says when the feed last answered, so "no headlines" can be told apart from
+    /// "not fetched yet" or "the feed is down".
+    private var newsStatus: String {
+        if news.isFetching { return "Fetching\u{2026}" }
+        if let error = news.lastError { return error }
+        guard let last = news.lastFetch else { return "Not fetched yet" }
+        let count = news.items.count
+        return "Last fetch " + Fmt.ago(last) + " \u{00B7} " + String(count) + (count == 1 ? " headline" : " headlines")
     }
 
     private func move(_ segment: MenuSegment, by offset: Int) {
@@ -367,6 +379,20 @@ struct SettingsContent: View {
             SectionHeader(text: "NOTCH NEWS")
 
             CheckToggle(title: "Bitcoin Magazine headlines", isOn: $newsInNotch)
+
+            HStack(spacing: 6) {
+                TimelineView(.periodic(from: .now, by: 15)) { _ in
+                    Text(newsStatus)
+                        .font(Theme.caption)
+                        .foregroundStyle(news.lastError == nil ? Color.secondary : Color.orange)
+                }
+                Spacer(minLength: 4)
+                Button(news.isFetching ? "Fetching\u{2026}" : "Fetch now") {
+                    news.refresh()
+                }
+                .font(Theme.caption)
+                .disabled(news.isFetching)
+            }
 
             Divider()
 
