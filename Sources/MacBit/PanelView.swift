@@ -102,6 +102,7 @@ struct StatsContent: View {
     @ObservedObject var store: StatsStore
     @AppStorage(Prefs.satsMode) private var satsMode: Bool = false
     @AppStorage(Prefs.feeTier) private var feeTier: String = "fastest"
+    @AppStorage(Prefs.feeDisplay) private var feeDisplay: String = "fastest"
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
@@ -135,7 +136,7 @@ struct StatsContent: View {
 
     private var feeValue: String {
         guard let fees = store.fees else { return "\u{2014}" }
-        return "\(Bitcoin.tier(fees, feeTier)) sat/vB"
+        return Bitcoin.feeLabel(fees, tier: feeTier, display: feeDisplay)
     }
 
     private var feeCaption: String? {
@@ -226,6 +227,7 @@ struct SettingsContent: View {
     @AppStorage(Prefs.showDifficulty) private var showDifficulty: Bool = false
     @AppStorage(Prefs.showMempool) private var showMempool: Bool = false
     @AppStorage(Prefs.feeTier) private var feeTier: String = "fastest"
+    @AppStorage(Prefs.feeDisplay) private var feeDisplay: String = "fastest"
     @AppStorage(Prefs.currency) private var currency: String = "USD"
     @AppStorage(Prefs.satsMode) private var satsMode: Bool = false
     @AppStorage(Prefs.refreshSeconds) private var refreshSeconds: Int = 60
@@ -443,6 +445,15 @@ struct SettingsContent: View {
 
             Divider()
 
+            settingRow("Fee display") {
+                Picker("", selection: $feeDisplay) {
+                    Text("Fastest only").tag("fastest")
+                    Text("All (L M H)").tag("all")
+                }
+                .labelsHidden()
+                .frame(width: 130)
+            }
+
             settingRow("Fee tier") {
                 Picker("", selection: $feeTier) {
                     Text("Fastest").tag("fastest")
@@ -452,7 +463,16 @@ struct SettingsContent: View {
                 }
                 .labelsHidden()
                 .frame(width: 120)
+                .disabled(feeDisplay == "all")
+                .opacity(feeDisplay == "all" ? 0.4 : 1)
             }
+
+            Text(feeDisplay == "all"
+                 ? "L = low priority (1h), M = medium (30m), H = high (next block)."
+                 : "Fee tier chooses which of mempool.space's estimates is shown.")
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
 
             settingRow("Currency") {
                 Picker("", selection: $currency) {

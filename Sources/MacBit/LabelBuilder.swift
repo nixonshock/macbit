@@ -73,6 +73,7 @@ struct LabelPrefs {
     var showDifficulty = false
     var showMempool = false
     var feeTier = "fastest"
+    var feeDisplay = "fastest"
     var currency = "USD"
     var satsMode = false
     var order: [MenuSegment] = MenuSegment.defaultOrder
@@ -103,6 +104,7 @@ extension LabelPrefs {
         prefs.showDifficulty = defaults.bool(forKey: Prefs.showDifficulty)
         prefs.showMempool = defaults.bool(forKey: Prefs.showMempool)
         prefs.feeTier = defaults.string(forKey: Prefs.feeTier) ?? "fastest"
+        prefs.feeDisplay = defaults.string(forKey: Prefs.feeDisplay) ?? "fastest"
         prefs.currency = defaults.string(forKey: Prefs.currency) ?? "USD"
         prefs.satsMode = defaults.bool(forKey: Prefs.satsMode)
         prefs.order = MenuSegment.ordered(from: defaults.string(forKey: Prefs.menuOrder) ?? "")
@@ -137,7 +139,7 @@ enum LabelBuilder {
 
         case .fee:
             guard let fees = store.fees else { return nil }
-            return "\(Bitcoin.tier(fees, prefs.feeTier)) sat/vB"
+            return Bitcoin.feeLabel(fees, tier: prefs.feeTier, display: prefs.feeDisplay)
 
         case .price:
             guard let price = store.price else { return nil }

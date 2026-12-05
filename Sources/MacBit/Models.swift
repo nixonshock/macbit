@@ -72,6 +72,15 @@ enum Bitcoin {
         )
     }
 
+    /// One string for both the menu bar and the notch: either the chosen tier, or
+    /// the three mempool.space priorities in low → high order.
+    static func feeLabel(_ fees: FeeEstimates, tier: String, display: String) -> String {
+        if display == "all" {
+            return "L\(fees.hourFee) M\(fees.halfHourFee) H\(fees.fastestFee) sat/vB"
+        }
+        return "\(Bitcoin.tier(fees, tier)) sat/vB"
+    }
+
     static func tier(_ fees: FeeEstimates, _ tier: String) -> Int {
         switch tier {
         case "halfHour": return fees.halfHourFee

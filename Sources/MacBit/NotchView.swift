@@ -72,6 +72,7 @@ struct NotchStats: View {
     @ObservedObject var news: NewsStore
 
     @AppStorage(Prefs.feeTier) private var feeTier: String = "fastest"
+    @AppStorage(Prefs.feeDisplay) private var feeDisplay: String = "fastest"
     @AppStorage(Prefs.satsMode) private var satsMode: Bool = false
     @AppStorage(Prefs.newsInNotch) private var newsInNotch: Bool = true
 
@@ -258,7 +259,7 @@ struct NotchStats: View {
 
     private var feeValue: String {
         guard let fees = store.fees else { return "\u{2014}" }
-        return "\(Bitcoin.tier(fees, feeTier)) sat/vB"
+        return Bitcoin.feeLabel(fees, tier: feeTier, display: feeDisplay)
     }
 
     private var priceValue: String {
