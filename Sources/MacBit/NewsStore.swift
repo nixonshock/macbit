@@ -32,6 +32,9 @@ final class NewsStore: ObservableObject {
     private var fetchTimer: Timer?
     private var rotateTimer: Timer?
     private var manualUntil: Date?
+    /// Timestamps of headline notifications in the last hour, the flood guard.
+    private var notifiedAt: [Date] = []
+    private static let alertsPerHour = 3
 
     init() {
         load()
@@ -115,10 +118,12 @@ final class NewsStore: ObservableObject {
                         self.lastError = "Feed returned no headlines"
                         return
                     }
+                    let wasEmpty = self.items.isEmpty
                     self.lastError = nil
                     self.lastFetch = Date()
                     UserDefaults.standard.set(self.lastFetch, forKey: self.lastFetchKey)
                     let previousFirst = self.items.first?.id
+                    let previousIDs = Set(self.items.map { $0.id })
                     // Newest first: what the feed just returned, then whatever we
                     // already had that is no longer in it. Capped at maxItems.
                     var merged = parsed
@@ -131,8 +136,13 @@ final class NewsStore: ObservableObject {
                     if merged.allSatisfy({ $0.date != nil }) {
                         merged.sort { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
                     }
+                    // Anything in the feed we did not already hold is new to the user.
+                    let arrived = parsed.filter { !previousIDs.contains($0.id) }
                     self.items = Array(merged.prefix(NewsStore.maxItems))
                     self.save()
+                    if !arrived.isEmpty {
+                        self.announce(arrived, firstFill: wasEmpty)
+                    }
                     if self.items.first?.id != previousFirst {
                         self.index = 0
                     }
@@ -145,6 +155,26 @@ final class NewsStore: ObservableObject {
                     self.lastError = "Feed unreachable"
                 }
             }
+        }
+    }
+
+    /// One banner per headline, only when the user asked for it, and never more than
+    /// three an hour — a news feed must not be able to bury a funding alert.
+    private func announce(_ arrived: [Headline], firstFill: Bool) {
+        guard UserDefaults.standard.bool(forKey: Prefs.newsAlert) else { return }
+        // A cold start is not news: filling an empty list would fire ten banners.
+        guard !firstFill else { return }
+
+        let cutoff = Date().addingTimeInterval(-3600)
+        notifiedAt = notifiedAt.filter { $0 > cutoff }
+        var room = NewsStore.alertsPerHour - notifiedAt.count
+        guard room > 0 else { return }
+
+        for headline in arrived.sorted(by: { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }) {
+            guard room > 0 else { break }
+            room -= 1
+            notifiedAt.append(Date())
+            Alerts.shared.post(title: "Bitcoin Magazine", body: headline.title)
         }
     }
 

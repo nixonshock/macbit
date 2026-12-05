@@ -187,6 +187,7 @@ struct SettingsContent: View {
     @AppStorage(Prefs.alertCooldown) private var alertCooldown: Int = 120
     @AppStorage(Prefs.addressAlert) private var addressAlert: Bool = false
     @AppStorage(Prefs.confirmAlert) private var confirmAlert: Bool = true
+    @AppStorage(Prefs.newsAlert) private var newsAlert: Bool = false
     @AppStorage(Prefs.feeDropAlert) private var feeDropAlert: Bool = false
     @AppStorage(Prefs.feeDropTarget) private var feeDropTarget: Int = 1
     @AppStorage(Prefs.highFeeAlert) private var highFeeAlert: Bool = false
@@ -269,6 +270,9 @@ struct SettingsContent: View {
         }
         .onChange(of: highFeeAlert) { value in
             if value { alerts.request(); store.refresh(scope: .all) }
+        }
+        .onChange(of: newsAlert) { value in
+            if value { alerts.request() }
         }
         .onChange(of: priceAboveAlert) { value in
             if value { alerts.request(); store.refresh(scope: .all) }
@@ -376,6 +380,13 @@ struct SettingsContent: View {
                 eventRow("Confirmed in block", isOn: $confirmAlert) {
                     EmptyView()
                 }
+                eventRow("New headline", isOn: $newsAlert) {
+                    EmptyView()
+                }
+                Text("One banner per article, at most 3 an hour. Off by default: the feed posts often enough to bury a price or wallet alert.")
+                    .font(Theme.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .toggleStyle(.checkbox)
             .font(Theme.body)

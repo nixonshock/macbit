@@ -40,6 +40,9 @@ enum Prefs {
     static let addressAlert = "addressAlert"
     /// Second alert for an address: when a pending transaction confirms.
     static let confirmAlert = "confirmAlert"
+    /// One notification per new headline. Off by default: the feed posts often
+    /// enough that this buries the alerts that matter. Capped in NewsStore.
+    static let newsAlert = "newsAlert"
     static let watchedAddresses = "watchedAddresses"
     static let feeDropAlert = "feeDropAlert"
     static let feeDropTarget = "feeDropTarget"
@@ -82,6 +85,7 @@ enum Prefs {
             alertCooldown: 120,
             addressAlert: false,
             confirmAlert: true,
+            newsAlert: false,
             feeDropAlert: false,
             feeDropTarget: 1,
             highFeeAlert: false,
