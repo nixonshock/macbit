@@ -62,9 +62,9 @@ Feed is fetched every 10 minutes, and only while the notch is in use.
 
 ## Display mode
 
-One surface at a time: **Notch** (default) drops a HUD out of the notch, **Menu bar**
-puts a popover on the status item. They were never meant to run together — they
-overlap — so "both" was removed and migrates to the notch.
+The status item is always there with your segments. **Click opens** picks the surface:
+**Notch** (default) drops the HUD out of the notch, **Menu** shows the popover instead.
+**Right click** the status item to jump straight to settings.
 
 ## News
 

@@ -8,7 +8,9 @@ final class PanelUI: ObservableObject {
 struct PanelView: View {
     @ObservedObject var store: StatsStore
     @ObservedObject var addresses: AddressStore
-    @StateObject private var ui = PanelUI()
+    /// Owned by AppDelegate so a right click on the status item can open it on the
+    /// settings pane.
+    @ObservedObject var ui: PanelUI
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -219,17 +221,17 @@ struct SettingsContent: View {
         VStack(alignment: .leading, spacing: 10) {
             preview
 
-            settingRow("Show in") {
+            settingRow("Click opens") {
                 Picker("", selection: $displayMode) {
                     Text("Notch").tag("notch")
-                    Text("Menu bar").tag("menu")
+                    Text("Menu").tag("menu")
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(width: 170)
+                .frame(width: 150)
             }
 
-            Text("The two surfaces overlap, so it is one or the other. The notch is the default.")
+            Text("The menu bar item always shows your segments. A click opens the notch HUD or the menu popover; right click opens settings.")
                 .font(Theme.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

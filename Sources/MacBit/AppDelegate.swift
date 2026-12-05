@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var titleTimer: Timer?
     private var lastTitle = ""
     private var outsideMonitor: Any?
+    private let panelUI = PanelUI()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Prefs.registerDefaults()
@@ -27,7 +28,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             button.title = ""
             button.font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
             button.target = self
-            button.action = #selector(togglePopover(_:))
+            // Both mouse buttons have to reach us: left opens the chosen surface,
+            // right opens settings.
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+            button.action = #selector(statusItemClicked(_:))
             button.toolTip = "MacBit"
         }
         statusItem = item
@@ -36,7 +40,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         pop.behavior = .transient
         pop.animates = false
         pop.delegate = self
-        pop.contentViewController = NSHostingController(rootView: PanelView(store: store, addresses: addresses))
+        pop.contentViewController = NSHostingController(
+            rootView: PanelView(store: store, addresses: addresses, ui: panelUI)
+        )
         popover = pop
 
         notch = NotchController(store: store, addresses: addresses, news: news)
@@ -105,29 +111,51 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     /// notch HUD off the notch, and having both live at once meant they overlapped
     /// and fought for the same corner of the screen. "both" from older builds is
     /// migrated to the notch, then the stored value is rewritten.
+    /// The status item is always there and always labelled — the mode only decides
+    /// what a click opens: the popover dialog, or the notch HUD. "both" from older
+    /// builds is migrated to the notch, then the stored value is rewritten.
     private func applyDisplayMode() {
         var mode = UserDefaults.standard.string(forKey: Prefs.displayMode) ?? "notch"
         if mode != "menu" && mode != "notch" {
             mode = "notch"
             UserDefaults.standard.set(mode, forKey: Prefs.displayMode)
         }
-        statusItem?.isVisible = mode == "menu"
+        statusItem?.isVisible = true
         notch?.setEnabled(mode == "notch")
         news.setActive(mode == "notch")
         addresses.startIfNeeded()
     }
 
-    @objc private func togglePopover(_ sender: Any?) {
-        guard let popover = popover, let button = statusItem?.button else { return }
-        if popover.isShown {
-            popover.performClose(nil)
+    private var displayMode: String {
+        let mode = UserDefaults.standard.string(forKey: Prefs.displayMode) ?? "notch"
+        return mode == "menu" ? "menu" : "notch"
+    }
+
+    @objc private func statusItemClicked(_ sender: Any?) {
+        let rightClick = NSApp.currentEvent?.type == .rightMouseUp
+        if displayMode == "menu" {
+            if rightClick {
+                showPopover(settings: true)
+            } else if let popover, popover.isShown {
+                popover.performClose(nil)
+            } else {
+                showPopover(settings: panelUI.showSettings)
+            }
         } else {
-            // A status-item app is normally not the active app, and .transient only
-            // closes on outside clicks while it *is* active — so activate first.
-            NSApp.activate(ignoringOtherApps: true)
-            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-            startOutsideMonitor()
+            notch?.togglePinned(settings: rightClick)
         }
+    }
+
+    private func showPopover(settings: Bool) {
+        guard let popover, let button = statusItem?.button else { return }
+        panelUI.showSettings = settings
+        // A status-item app is normally not the active app, and .transient only
+        // closes on outside clicks while it *is* active — so activate first.
+        NSApp.activate(ignoringOtherApps: true)
+        if !popover.isShown {
+            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        }
+        startOutsideMonitor()
     }
 
     /// Belt and braces: close on any mouse down outside the popover, even if the

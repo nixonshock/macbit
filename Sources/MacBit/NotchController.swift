@@ -21,6 +21,10 @@ final class NotchController {
     private var isShown = false
     private var sleeping = false
     private var lastLayout = Date.distantPast
+    /// Clicked open from the status item: sticks until dismissed, instead of
+    /// vanishing when the pointer leaves.
+    private var pinned = false
+    private var outsideMonitor: Any?
 
     private let panelWidth: CGFloat = 420
 
@@ -66,6 +70,41 @@ final class NotchController {
                 }
             }
             .store(in: &cancellables)
+    }
+
+    /// Left click opens the HUD, right click opens it straight on the settings
+    /// sheet. Clicking again closes it; so does any click outside.
+    func togglePinned(settings: Bool) {
+        if pinned && (settings == ui.expanded) {
+            unpin()
+            return
+        }
+        pinned = true
+        ui.expanded = settings
+        show()
+        startOutsideMonitor()
+    }
+
+    private func unpin() {
+        pinned = false
+        stopOutsideMonitor()
+        hide()
+    }
+
+    private func startOutsideMonitor() {
+        stopOutsideMonitor()
+        outsideMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            guard let self else { return }
+            let point = NSEvent.mouseLocation
+            guard !self.panel.frame.contains(point) else { return }
+            DispatchQueue.main.async { self.unpin() }
+        }
+    }
+
+    private func stopOutsideMonitor() {
+        guard let monitor = outsideMonitor else { return }
+        NSEvent.removeMonitor(monitor)
+        outsideMonitor = nil
     }
 
     func setEnabled(_ on: Bool) {
@@ -161,7 +200,7 @@ final class NotchController {
         let mouse = NSEvent.mouseLocation
         if hoverZone(screen).contains(mouse) {
             show()
-        } else if isShown && !panel.frame.contains(mouse) {
+        } else if isShown && !pinned && !panel.frame.contains(mouse) {
             // Grace period: a state change can move or resize the panel between
             // two polls, and hiding on that frame would undo the click that
             // caused it.
@@ -184,6 +223,8 @@ final class NotchController {
         guard isShown else { return }
         panel.orderOut(nil)
         isShown = false
+        pinned = false
+        stopOutsideMonitor()
         // Only the settings sheet collapses on hover-out; the news expansion is a
         // remembered preference, so it is left exactly as the user set it.
         if ui.expanded { ui.expanded = false }
