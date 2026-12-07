@@ -45,6 +45,12 @@ enum Prefs {
     static let newsAlert = "newsAlert"
     /// Banners allowed per hour before headline notifications go quiet. 0 = no limit.
     static let newsAlertPerHour = "newsAlertPerHour"
+    /// The HUD has two densities rather than two surfaces: numbers only, or numbers
+    /// plus charts, news and the headline list.
+    static let hudAdvanced = "hudAdvanced"
+    /// Hovering the notch is opt-in. A panel that appears whenever the pointer crosses
+    /// the top of the screen is a panel that interrupts.
+    static let notchHoverOpen = "notchHoverOpen"
     static let watchedAddresses = "watchedAddresses"
     static let feeDropAlert = "feeDropAlert"
     static let feeDropTarget = "feeDropTarget"
@@ -89,6 +95,8 @@ enum Prefs {
             confirmAlert: true,
             newsAlert: false,
             newsAlertPerHour: 3,
+            hudAdvanced: false,
+            notchHoverOpen: false,
             feeDropAlert: false,
             feeDropTarget: 1,
             highFeeAlert: false,

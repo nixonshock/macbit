@@ -85,6 +85,7 @@ struct NotchStats: View {
     @AppStorage(Prefs.satsMode) private var satsMode: Bool = false
     @AppStorage(Prefs.currency) private var currency: String = "USD"
     @AppStorage(Prefs.newsInNotch) private var newsInNotch: Bool = true
+    @AppStorage(Prefs.hudAdvanced) private var hudAdvanced: Bool = false
 
     /// Same numbers the popover shows, short forms only.
     private var values: Values {
@@ -107,11 +108,13 @@ struct NotchStats: View {
                 mini("Difficulty", difficultyValue)
             }
 
-            priceChart
+            if hudAdvanced {
+                priceChart
 
-            feeChart
+                feeChart
+            }
 
-            if newsInNotch {
+            if hudAdvanced && newsInNotch {
                 HStack(spacing: 6) {
                     IconButton(symbol: "chevron.left", help: "Previous headline", size: 11) {
                         news.goPrevious()
@@ -220,6 +223,14 @@ struct NotchStats: View {
                     .font(Theme.caption)
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 4)
+                Button(action: { hudAdvanced.toggle() }) {
+                    Text(hudAdvanced ? "Basic" : "Advanced")
+                        .font(Theme.axis)
+                        .foregroundStyle(hudAdvanced ? Color.orange : Color.secondary)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(hudAdvanced ? "Hide charts and news" : "Show charts and news")
                 IconButton(symbol: "arrow.clockwise", help: "Refresh now") {
                     store.refresh()
                 }

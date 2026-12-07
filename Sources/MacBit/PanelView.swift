@@ -201,7 +201,8 @@ struct SettingsContent: View {
     @AppStorage(Prefs.currency) private var currency: String = "USD"
     @AppStorage(Prefs.satsMode) private var satsMode: Bool = false
     @AppStorage(Prefs.refreshSeconds) private var refreshSeconds: Int = 60
-    @AppStorage(Prefs.displayMode) private var displayMode: String = "notch"
+    @AppStorage(Prefs.hudAdvanced) private var hudAdvanced: Bool = false
+    @AppStorage(Prefs.notchHoverOpen) private var notchHover: Bool = false
     /// Order and visibility read from one stored string, so every row is a view of
     /// the same value instead of a separate boolean that can drift.
     @AppStorage(Prefs.menuLayout) private var menuLayout: String = ""
@@ -297,17 +298,21 @@ struct SettingsContent: View {
         VStack(alignment: .leading, spacing: 10) {
             preview
 
-            settingRow("Click opens") {
-                Picker("", selection: $displayMode) {
-                    Text("Notch").tag("notch")
-                    Text("Menu").tag("menu")
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: 150)
+            SectionHeader(text: "NOTCH HUD")
+
+            settingRow("Advanced view") {
+                Toggle("", isOn: $hudAdvanced)
+                    .toggleStyle(.switch)
+                    .labelsHidden()
             }
 
-            Text("The menu bar item always shows your segments. A click opens the notch HUD or the menu popover; right click opens settings.")
+            settingRow("Open on hover") {
+                Toggle("", isOn: $notchHover)
+                    .toggleStyle(.switch)
+                    .labelsHidden()
+            }
+
+            Text("One surface: the notch HUD. A click on the menu bar item opens it, a click anywhere else closes it. Advanced adds the two 4h charts, the news ticker and the headline list; basic is the numbers alone. Leave hover off and the HUD only appears when you ask for it.")
                 .font(Theme.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

@@ -109,12 +109,28 @@ final class NotchController {
 
     func setEnabled(_ on: Bool) {
         enabled = on
-        if on && !sleeping {
+        if on && !sleeping && hoverEnabled {
             startPolling()
         } else {
             stopPolling()
-            hide()
+            if !on { hide() }
         }
+    }
+
+    /// Hovering the notch is a preference, not a law. With it off the HUD only opens
+    /// from the menu bar item, so nothing appears unasked while the pointer crosses
+    /// the top of the screen.
+    private var hoverEnabled: Bool {
+        UserDefaults.standard.bool(forKey: Prefs.notchHoverOpen)
+    }
+
+    func applyHoverSetting() {
+        guard enabled, !sleeping, hoverEnabled else {
+            stopPolling()
+            if !pinned { hide() }
+            return
+        }
+        startPolling()
     }
 
     /// Display asleep or session locked — keep the mode, stop the polling.
@@ -123,7 +139,7 @@ final class NotchController {
         if on {
             stopPolling()
             hide()
-        } else if enabled {
+        } else if enabled && hoverEnabled {
             startPolling()
         }
     }
@@ -196,7 +212,7 @@ final class NotchController {
     // MARK: - Show / hide
 
     private func poll() {
-        guard enabled, let screen = targetScreen() else { return }
+        guard enabled, hoverEnabled, let screen = targetScreen() else { return }
         let mouse = NSEvent.mouseLocation
         if hoverZone(screen).contains(mouse) {
             show()
