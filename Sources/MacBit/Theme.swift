@@ -171,6 +171,14 @@ struct Values {
         halvingInfo.map { "\($0.daysLeft) days" } ?? Self.dash
     }
 
+    /// One line for the advanced view: which block, and roughly when.
+    var halvingEstimate: String? {
+        guard let halving = halvingInfo else { return nil }
+        return "Halving block " + Fmt.grouped(halving.blockHeight)
+            + " \u{00B7} ~" + Fmt.dayMonthYear(halving.estimatedDate)
+            + " (" + "\(halving.daysLeft)d)"
+    }
+
     var halvingCaption: String? {
         guard let halving = halvingInfo else { return nil }
         return Fmt.grouped(halving.blocksLeft) + " blocks left \u{00B7} block "

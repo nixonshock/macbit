@@ -254,6 +254,14 @@ enum Fmt {
         return formatter.string(from: date)
     }
 
+    /// "14 Jul 2028" — the halving estimate is a projection, so the day is worth
+    /// showing but not worth trusting to a weekday.
+    static func dayMonthYear(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "d MMM yyyy"
+        return formatter.string(from: date)
+    }
+
     static func daysFromBlocks(_ blocks: Int) -> Int {
         Int((Double(blocks) * Bitcoin.blockIntervalSeconds / 86_400).rounded())
     }

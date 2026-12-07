@@ -109,6 +109,13 @@ struct NotchStats: View {
             }
 
             if hudAdvanced {
+                if let estimate = values.halvingEstimate {
+                    Text(estimate)
+                        .font(Theme.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
                 priceChart
 
                 feeChart
