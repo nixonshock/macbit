@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """Draw the MacBit app icon and pack it as a complete .icns.
 
-Two constraints shape this:
+The mark is a rabbit head - two tall ears and a round face - in white on a deep navy
+tile, with the eyes and nose cut out of the silhouette in the tile colour.
 
-* OPSEC - no bitcoin sign, no Bitcoin orange. The icon shows in the menu bar, in
-  Login Items and on every notification banner, and an orange B there announces what
-  the app watches to anyone glancing at the screen. A monogram says nothing.
-* It has to survive 16 px. A "MB" at maximum contrast on a deep gradient still reads
-  at 64 px; a two-tone or abstract mark turns to mush.
+Two constraints shape it:
 
-The look is a macOS-style squircle: deep indigo-to-near-black gradient, a soft light
-bloom in the upper left, a hairline rim, and the letters lifted by a blurred shadow.
+* OPSEC. The icon shows in the menu bar, in Login Items and on every notification
+  banner. No bitcoin sign, no bitcoin orange: a rabbit says nothing about what the
+  app watches.
+* It has to survive 16 px. A single silhouette with two hard cut-outs still reads at
+  32 px; thin strokes, gradients inside the glyph and two-tone letters do not.
 
 Usage: python3 scripts/make-icon.py [out.icns]
 """
@@ -19,12 +19,11 @@ import io
 import struct
 import sys
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFilter
 
-TILE = (30, 34, 51, 255)      # deep navy - neutral, not crypto-coded
+TILE = (30, 34, 51, 255)          # deep navy - neutral, not crypto-coded
+RABBIT = (252, 253, 255, 255)
 GLOSS = 16
-LETTER = (248, 249, 252, 255)
-FONT = "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
 MASTER = 512
 SUPERSAMPLE = 2
 
@@ -53,23 +52,49 @@ def rounded_mask(size: int) -> Image.Image:
     return mask
 
 
-def vertical_gradient(size: int, top, bottom) -> Image.Image:
-    strip = Image.new("RGBA", (1, size))
-    for y in range(size):
-        t = y / max(1, size - 1)
-        strip.putpixel(
-            (0, y),
-            tuple(int(top[i] * (1 - t) + bottom[i] * t) for i in range(3)) + (255,),
+def rabbit_layer(size: int, colour=TILE) -> Image.Image:
+    """Rabbit head as a silhouette, with eyes and nose punched in `colour`."""
+    layer = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+
+    # Ears: two rounded lozenges, splayed outwards so the gap between them reads as
+    # a head notch rather than a single blob.
+    ear_w, ear_h = int(size * 0.135), int(size * 0.46)
+    for angle, offset in ((-14, -size * 0.115), (14, size * 0.115)):
+        ear = Image.new("RGBA", (ear_w, ear_h), (0, 0, 0, 0))
+        ImageDraw.Draw(ear).ellipse([(0, 0), (ear_w - 1, ear_h - 1)], fill=RABBIT)
+        ear = ear.rotate(angle, expand=True, resample=Image.BICUBIC)
+        layer.alpha_composite(
+            ear,
+            (
+                int(size * 0.5 - ear.width / 2 + offset),
+                int(size * 0.5 - ear.height / 2 - size * 0.085),
+            ),
         )
-    return strip.resize((size, size))
 
+    head_radius = int(size * 0.215)
+    ImageDraw.Draw(layer).ellipse(
+        [
+            (size * 0.5 - head_radius, size * 0.56 - head_radius),
+            (size * 0.5 + head_radius, size * 0.56 + head_radius),
+        ],
+        fill=RABBIT,
+    )
 
-def draw_centered(canvas: Image.Image, text: str, font, fill, dy: int = 0) -> None:
-    draw = ImageDraw.Draw(canvas)
-    left, top, right, bottom = draw.textbbox((0, 0), text, font=font)
-    x = (canvas.width - (right - left)) / 2 - left
-    y = (canvas.height - (bottom - top)) / 2 - top + dy
-    draw.text((x, y), text, font=font, fill=fill)
+    # Face cut-outs, in the tile colour so they read as holes rather than paint.
+    draw = ImageDraw.Draw(layer)
+    eye = size * 0.019
+    for dx in (-0.075, 0.075):
+        cx, cy = size * (0.5 + dx), size * 0.545
+        draw.ellipse([(cx - eye, cy - eye), (cx + eye, cy + eye)], fill=colour)
+    draw.polygon(
+        [
+            (size * 0.5 - size * 0.020, size * 0.615),
+            (size * 0.5 + size * 0.020, size * 0.615),
+            (size * 0.5, size * 0.645),
+        ],
+        fill=colour,
+    )
+    return layer
 
 
 def master() -> Image.Image:
@@ -78,35 +103,20 @@ def master() -> Image.Image:
 
     icon = Image.new("RGBA", (size, size), TILE)
 
-    # A wide soft highlight across the upper half: the only lighting on the tile.
-    # Enough to read as a surface, not enough to look like a 2010 gradient button.
     gloss = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     ImageDraw.Draw(gloss).ellipse(
         [(-size * 0.3, -size * 0.75), (size * 1.3, size * 0.38)],
         fill=(255, 255, 255, GLOSS),
     )
     gloss = gloss.filter(ImageFilter.GaussianBlur(size * 0.06))
-    icon = Image.alpha_composite(icon, Image.composite(gloss, Image.new("RGBA", (size, size), (0, 0, 0, 0)), mask))
+    icon = Image.alpha_composite(
+        icon, Image.composite(gloss, Image.new("RGBA", (size, size), (0, 0, 0, 0)), mask)
+    )
 
-    # Monogram with optical tracking. No drop shadow: at 40 px a shadow reads as
-    # blur, and modern macOS marks are flat.
-    draw = ImageDraw.Draw(icon)
-    font = ImageFont.truetype(FONT, int(size * 0.40))
-    text = "MB"
-    widths = [draw.textlength(char, font=font) for char in text]
-    tracking = size * 0.015
-    total = sum(widths) + tracking * (len(text) - 1)
-    box = font.getbbox(text)
-    x = (size - total) / 2
-    y = (size - (box[3] - box[1])) / 2 - box[1]
-    letters = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    pen = ImageDraw.Draw(letters)
-    for char, width in zip(text, widths):
-        pen.text((x, y), char, font=font, fill=LETTER)
-        x += width + tracking
-    icon = Image.alpha_composite(icon, Image.composite(letters, Image.new("RGBA", (size, size), (0, 0, 0, 0)), mask))
+    icon = Image.alpha_composite(
+        icon, Image.composite(rabbit_layer(size), Image.new("RGBA", (size, size), (0, 0, 0, 0)), mask)
+    )
 
-    # Hairline rim, inside the shape, the way macOS draws a lit edge.
     rim = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     ImageDraw.Draw(rim).rounded_rectangle(
         [(size * 0.007, size * 0.007), (size * 0.993, size * 0.993)],
@@ -114,7 +124,9 @@ def master() -> Image.Image:
         outline=(255, 255, 255, 40),
         width=max(2, size // 256),
     )
-    icon = Image.alpha_composite(icon, Image.composite(rim, Image.new("RGBA", (size, size), (0, 0, 0, 0)), mask))
+    icon = Image.alpha_composite(
+        icon, Image.composite(rim, Image.new("RGBA", (size, size), (0, 0, 0, 0)), mask)
+    )
 
     return icon.resize((MASTER, MASTER), Image.LANCZOS)
 
