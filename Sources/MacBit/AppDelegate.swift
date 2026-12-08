@@ -86,6 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func defaultsChanged() {
         updateTitle()
         notch?.applyHoverSetting()
+        notch?.applyAppearance()
     }
 
     private func updateTitle() {

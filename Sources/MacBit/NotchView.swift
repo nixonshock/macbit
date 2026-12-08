@@ -35,6 +35,9 @@ struct NotchContainer: View {
     @ObservedObject var addresses: AddressStore
     @ObservedObject var news: NewsStore
 
+    @AppStorage(Prefs.appearance) private var appearance: String = "auto"
+    @Environment(\.colorScheme) private var scheme
+
     var body: some View {
         Group {
             if ui.expanded {
@@ -47,13 +50,16 @@ struct NotchContainer: View {
         .fixedSize(horizontal: false, vertical: true)
         .background(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(Color.black.opacity(0.96))
+                .fill(scheme == .dark
+                      ? Color(white: 0.06).opacity(0.97)
+                      : Color(white: 0.98).opacity(0.97))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
+                .strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .preferredColorScheme(Look.scheme)
     }
 
     private var settings: some View {
@@ -203,7 +209,7 @@ struct NotchStats: View {
                                         .background(
                                             RoundedRectangle(cornerRadius: 4, style: .continuous)
                                                 .fill(pair.element.id == news.current?.id
-                                                      ? Color.white.opacity(0.06)
+                                                      ? Color.primary.opacity(0.06)
                                                       : Color.clear)
                                         )
                                         .overlay(alignment: .leading) {
@@ -261,7 +267,7 @@ struct NotchStats: View {
 
     private var verticalDivider: some View {
         Rectangle()
-            .fill(Color.white.opacity(0.09))
+            .fill(Color.primary.opacity(0.09))
             .frame(width: 1, height: 30)
             .padding(.horizontal, 12)
     }
@@ -434,13 +440,13 @@ struct FeeChartView: View {
                     var rule = Path()
                     rule.move(to: CGPoint(x: 0, y: y))
                     rule.addLine(to: CGPoint(x: size.width, y: y))
-                    context.stroke(rule, with: .color(Color.white.opacity(0.07)), lineWidth: 0.5)
+                    context.stroke(rule, with: .color(Color.primary.opacity(0.07)), lineWidth: 0.5)
 
                     let x = size.width * CGFloat(step) / 4
                     var column = Path()
                     column.move(to: CGPoint(x: x, y: 0))
                     column.addLine(to: CGPoint(x: x, y: size.height))
-                    context.stroke(column, with: .color(Color.white.opacity(0.07)), lineWidth: 0.5)
+                    context.stroke(column, with: .color(Color.primary.opacity(0.07)), lineWidth: 0.5)
                 }
             }
 
@@ -473,7 +479,7 @@ struct FeeChartView: View {
             context.fill(marker, with: .color(Color.green))
         }
         .frame(height: expanded ? 150 : 34)
-        .background(Color.white.opacity(0.04))
+        .background(Color.primary.opacity(0.04))
         .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
     }
 
@@ -638,13 +644,13 @@ struct PriceChartView: View {
                     var rule = Path()
                     rule.move(to: CGPoint(x: 0, y: y))
                     rule.addLine(to: CGPoint(x: size.width, y: y))
-                    context.stroke(rule, with: .color(Color.white.opacity(0.07)), lineWidth: 0.5)
+                    context.stroke(rule, with: .color(Color.primary.opacity(0.07)), lineWidth: 0.5)
 
                     let x = size.width * CGFloat(step) / 4
                     var column = Path()
                     column.move(to: CGPoint(x: x, y: 0))
                     column.addLine(to: CGPoint(x: x, y: size.height))
-                    context.stroke(column, with: .color(Color.white.opacity(0.07)), lineWidth: 0.5)
+                    context.stroke(column, with: .color(Color.primary.opacity(0.07)), lineWidth: 0.5)
                 }
             }
 
@@ -677,7 +683,7 @@ struct PriceChartView: View {
                 guard let price = priceNear(marker.t) else { continue }
                 let p = point(t: marker.t, p: price)
                 let dot = Path(ellipseIn: CGRect(x: p.x - radius, y: p.y - radius, width: radius * 2, height: radius * 2))
-                context.fill(dot, with: .color(Color.white.opacity(0.85)))
+                context.fill(dot, with: .color(Color.primary.opacity(0.85)))
             }
 
             if let hovered = hoveredMarker, let price = priceNear(hovered.t) {
@@ -685,18 +691,18 @@ struct PriceChartView: View {
                 var guide = Path()
                 guide.move(to: CGPoint(x: p.x, y: 0))
                 guide.addLine(to: CGPoint(x: p.x, y: size.height))
-                context.stroke(guide, with: .color(Color.white.opacity(0.22)), style: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
+                context.stroke(guide, with: .color(Color.primary.opacity(0.22)), style: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
 
                 let ring = CGRect(x: p.x - 4, y: p.y - 4, width: 8, height: 8)
                 context.fill(Path(ellipseIn: ring), with: .color(Color.orange))
-                context.stroke(Path(ellipseIn: ring), with: .color(Color.white), lineWidth: 1)
+                context.stroke(Path(ellipseIn: ring), with: Color.primary), lineWidth: 1)
             }
         }
         .frame(height: expanded ? 150 : 34)
         .background(GeometryReader { geo in
             Color.clear.onAppear { plotWidth = geo.size.width }
         })
-        .background(Color.white.opacity(0.04))
+        .background(Color.primary.opacity(0.04))
         .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
         .contentShape(Rectangle())
         .onContinuousHover { phase in

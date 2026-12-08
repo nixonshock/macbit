@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 
 // MARK: - Network payloads
 
@@ -189,6 +190,18 @@ enum Currencies {
 }
 
 // MARK: - Formatting
+
+/// "auto" follows the system; the other two pin the HUD. Everything else in the
+/// interface uses .primary/.secondary, so the palette flips without a second theme.
+enum Look {
+    static var scheme: ColorScheme? {
+        switch UserDefaults.standard.string(forKey: Prefs.appearance) ?? "auto" {
+        case "light": return .light
+        case "dark": return .dark
+        default: return nil
+        }
+    }
+}
 
 enum Fmt {
     static func grouped(_ value: Int) -> String {

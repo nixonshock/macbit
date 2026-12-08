@@ -29,7 +29,7 @@ enum Theme {
     static let insetWide: CGFloat = 16
 
     // Surfaces
-    static let hairline = Color.white.opacity(0.10)
+    static let hairline = Color.primary.opacity(0.10)
 }
 
 /// The one icon button in the app: identical glyph size, hit area and tooltip

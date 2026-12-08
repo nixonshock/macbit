@@ -49,10 +49,6 @@ final class NotchController {
         created.hidesOnDeactivate = false
         created.animationBehavior = .none
         created.isReleasedWhenClosed = false
-        // The HUD is dark on purpose, whatever the system appearance is, so the
-        // adaptive SwiftUI colors have to resolve against dark or the secondary
-        // text disappears into the black.
-        created.appearance = NSAppearance(named: .darkAqua)
         panel = created
 
         // Any notch UI state (settings expanded, news list open) changes the panel
@@ -70,6 +66,21 @@ final class NotchController {
                 }
             }
             .store(in: &cancellables)
+
+        applyAppearance()
+    }
+
+    /// The panel's own appearance has to match the SwiftUI scheme, or AppKit draws
+    /// the shadow and the focus ring for the wrong theme.
+    func applyAppearance() {
+        switch UserDefaults.standard.string(forKey: Prefs.appearance) ?? "auto" {
+        case "light":
+            panel.appearance = NSAppearance(named: .aqua)
+        case "dark":
+            panel.appearance = NSAppearance(named: .darkAqua)
+        default:
+            panel.appearance = nil
+        }
     }
 
     /// Left click opens the HUD, right click opens it straight on the settings

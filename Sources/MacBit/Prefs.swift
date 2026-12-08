@@ -51,6 +51,8 @@ enum Prefs {
     /// Hovering the notch is opt-in. A panel that appears whenever the pointer crosses
     /// the top of the screen is a panel that interrupts.
     static let notchHoverOpen = "notchHoverOpen"
+    /// "auto" follows the system, "light" and "dark" pin the HUD.
+    static let appearance = "appearance"
     static let watchedAddresses = "watchedAddresses"
     static let feeDropAlert = "feeDropAlert"
     static let feeDropTarget = "feeDropTarget"
@@ -97,6 +99,7 @@ enum Prefs {
             newsAlertPerHour: 3,
             hudAdvanced: false,
             notchHoverOpen: false,
+            appearance: "auto",
             feeDropAlert: false,
             feeDropTarget: 1,
             highFeeAlert: false,

@@ -203,6 +203,7 @@ struct SettingsContent: View {
     @AppStorage(Prefs.refreshSeconds) private var refreshSeconds: Int = 60
     @AppStorage(Prefs.hudAdvanced) private var hudAdvanced: Bool = false
     @AppStorage(Prefs.notchHoverOpen) private var notchHover: Bool = false
+    @AppStorage(Prefs.appearance) private var appearance: String = "auto"
     /// Order and visibility read from one stored string, so every row is a view of
     /// the same value instead of a separate boolean that can drift.
     @AppStorage(Prefs.menuLayout) private var menuLayout: String = ""
@@ -299,6 +300,17 @@ struct SettingsContent: View {
             preview
 
             SectionHeader(text: "NOTCH HUD")
+
+            settingRow("Appearance") {
+                Picker("", selection: $appearance) {
+                    Text("Auto").tag("auto")
+                    Text("Light").tag("light")
+                    Text("Dark").tag("dark")
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 150)
+            }
 
             settingRow("Advanced view") {
                 Toggle("", isOn: $hudAdvanced)
