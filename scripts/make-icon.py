@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Draw the MacBit app icon and pack it as a complete .icns.
 
-The mark is drawn, not typed: DejaVu has no U+20BF, so an earlier attempt rendered a
-tofu box at every size. Liberation Sans Bold does carry the glyph, and the icon is
-built from its outline at high resolution then downsampled, which keeps it crisp at
-the 16 pt sizes Finder and Notification Center ask for.
+Deliberately carries no Bitcoin mark and no Bitcoin orange: the icon sits in the menu
+bar, in login items and on every notification banner, where an orange B announces what
+the app is about to anyone glancing at the screen. A graphite tile with an "MB"
+monogram is unremarkable at a glance and still legible at 40 px.
 
 Usage: python3 scripts/make-icon.py [out.icns]
 """
@@ -15,13 +15,14 @@ import sys
 
 from PIL import Image, ImageDraw, ImageFont
 
-ORANGE = (247, 147, 26, 255)
-WHITE = (255, 255, 255, 255)
+TOP = (58, 60, 66, 255)      # graphite, slightly lifted
+BOTTOM = (24, 25, 28, 255)   # near-black
+WHITE = (242, 243, 245, 255)
 GLYPH_FONT = "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
-FONT_SIZE = 1024
+MASTER = 1024
 SUPERSAMPLE = 4
 
-# icns chunk type -> pixel size. The 1x and 2x entries are both needed: without the
+# icns chunk type -> pixel size. Both the 1x and 2x entries are needed: without the
 # small ones macOS has nothing to draw in a notification banner and falls back to a
 # blank placeholder.
 CHUNKS = {
@@ -39,30 +40,41 @@ CHUNKS = {
 }
 
 
-def rounded_square(size: int) -> Image.Image:
-    """The squircle macOS expects, at 4x then downsampled for clean corners."""
+def tile(size: int) -> Image.Image:
+    """Rounded square with a soft vertical gradient, drawn at 4x then downsampled."""
     scale = SUPERSAMPLE
     canvas = Image.new("RGBA", (size * scale, size * scale), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(canvas)
-    radius = int(size * scale * 0.2237)
-    draw.rounded_rectangle(
+    gradient = Image.new("RGBA", (1, size * scale))
+    for y in range(size * scale):
+        t = y / max(1, size * scale - 1)
+        gradient.putpixel(
+            (0, y),
+            tuple(int(TOP[i] * (1 - t) + BOTTOM[i] * t) for i in range(3)) + (255,),
+        )
+    gradient = gradient.resize((size * scale, size * scale))
+
+    mask = Image.new("L", (size * scale, size * scale), 0)
+    ImageDraw.Draw(mask).rounded_rectangle(
         [(0, 0), (size * scale - 1, size * scale - 1)],
-        radius=radius,
-        fill=ORANGE,
+        radius=int(size * scale * 0.2237),
+        fill=255,
     )
+    canvas.paste(gradient, (0, 0), mask)
     return canvas.resize((size, size), Image.LANCZOS)
 
 
-def glyph(size: int) -> Image.Image:
-    """The bitcoin sign alone, on transparency, optically centred."""
+def monogram(size: int) -> Image.Image:
+    """'MB', optically centred. No currency symbol, no orange."""
     scale = SUPERSAMPLE
     canvas = Image.new("RGBA", (size * scale, size * scale), (0, 0, 0, 0))
     draw = ImageDraw.Draw(canvas)
-    font = ImageFont.truetype(GLYPH_FONT, int(size * scale * 0.66))
-    text = "\u20bf"
+    font = ImageFont.truetype(GLYPH_FONT, int(size * scale * 0.42))
+    text = "MB"
 
     left, top, right, bottom = draw.textbbox((0, 0), text, font=font)
     width, height = right - left, bottom - top
+    # Letter-spacing is negative by nature in a monogram; the bbox already accounts
+    # for both glyphs, so only centring is needed here.
     x = (size * scale - width) / 2 - left
     y = (size * scale - height) / 2 - top
     draw.text((x, y), text, font=font, fill=WHITE)
@@ -70,8 +82,8 @@ def glyph(size: int) -> Image.Image:
 
 
 def master() -> Image.Image:
-    icon = rounded_square(FONT_SIZE)
-    icon.alpha_composite(glyph(FONT_SIZE))
+    icon = tile(MASTER)
+    icon.alpha_composite(monogram(MASTER))
     return icon
 
 
