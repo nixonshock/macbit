@@ -36,7 +36,18 @@ struct NotchContainer: View {
     @ObservedObject var news: NewsStore
 
     @AppStorage(Prefs.appearance) private var appearance: String = "auto"
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorScheme) private var systemScheme
+
+    /// Resolved here rather than left to AppKit: the content tree is told which
+    /// scheme to use, so .primary flips in the same render pass as the switch
+    /// instead of on the next window redraw.
+    private var dark: Bool {
+        switch appearance {
+        case "light": return false
+        case "dark": return true
+        default: return systemScheme == .dark
+        }
+    }
 
     var body: some View {
         Group {
@@ -46,11 +57,12 @@ struct NotchContainer: View {
                 NotchStats(store: store, ui: ui, news: news)
             }
         }
+        .environment(\.colorScheme, dark ? .dark : .light)
         .frame(width: 420)
         .fixedSize(horizontal: false, vertical: true)
         .background(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(scheme == .dark
+                .fill(dark
                       ? Color(white: 0.06).opacity(0.97)
                       : Color(white: 0.98).opacity(0.97))
         )
@@ -59,7 +71,6 @@ struct NotchContainer: View {
                 .strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .preferredColorScheme(Look.scheme)
     }
 
     private var settings: some View {
@@ -105,7 +116,7 @@ struct NotchStats: View {
                 verticalDivider
                 cell(feeLabel, feeValue, wide: true, labelColor: feeLabelColor)
                 verticalDivider
-                cell("PRICE", priceValue, wide: true)
+                cell("PRICE", priceValue, wide: true, suffix: priceChange)
             }
 
             HStack(spacing: 0) {
@@ -286,17 +297,27 @@ struct NotchStats: View {
         return "FEE \u{00B7} " + context.label.uppercased()
     }
 
-    private func cell(_ label: String, _ value: String, wide: Bool, labelColor: Color = .secondary) -> some View {
+    private func cell(_ label: String, _ value: String, wide: Bool, labelColor: Color = .secondary,
+                      suffix: (text: String, color: Color)? = nil) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label)
                 .font(Theme.heroLabel)
                 .foregroundStyle(labelColor)
                 .lineLimit(1)
-            Text(value)
-                .font(Theme.hero)
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Text(value)
+                    .font(Theme.hero)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                if let suffix {
+                    Text(suffix.text)
+                        .font(Theme.miniValue)
+                        .monospacedDigit()
+                        .foregroundStyle(suffix.color)
+                        .lineLimit(1)
+                }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -318,6 +339,12 @@ struct NotchStats: View {
     private var blockValue: String { values.blockText }
     private var feeValue: String { values.feeText }
     private var priceValue: String { values.priceText }
+
+    /// 24h move, coloured the way a trader reads it: up is green, down is red.
+    private var priceChange: (text: String, color: Color)? {
+        guard let change = store.price?.change24h else { return nil }
+        return (String(format: "%+.2f%%", change), change >= 0 ? .green : .red)
+    }
     private var halvingValue: String { values.halvingShort }
     private var mempoolValue: String { values.mempoolShort }
     private var difficultyValue: String { values.difficultyText }

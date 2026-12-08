@@ -274,6 +274,9 @@ struct SettingsContent: View {
         .onChange(of: highFeeAlert) { value in
             if value { alerts.request(); store.refresh(scope: .all) }
         }
+        .onChange(of: appearance) { _ in
+            NotificationCenter.default.post(name: .macbitAppearance, object: nil)
+        }
         .onChange(of: newsAlert) { value in
             if value { alerts.request() }
         }

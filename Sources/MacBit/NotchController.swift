@@ -68,6 +68,14 @@ final class NotchController {
             .store(in: &cancellables)
 
         applyAppearance()
+
+        NotificationCenter.default.addObserver(
+            forName: .macbitAppearance,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.applyAppearance()
+        }
     }
 
     /// The panel's own appearance has to match the SwiftUI scheme, or AppKit draws
@@ -81,6 +89,11 @@ final class NotchController {
         default:
             panel.appearance = nil
         }
+        // A non-activating panel is not redrawn until something touches it, so the
+        // shadow and any AppKit-drawn chrome would lag behind the SwiftUI colours.
+        panel.invalidateShadow()
+        panel.contentView?.needsDisplay = true
+        panel.displayIfNeeded()
     }
 
     /// Left click opens the HUD, right click opens it straight on the settings

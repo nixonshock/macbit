@@ -2,6 +2,13 @@ import Foundation
 
 /// UserDefaults keys + the registered defaults. Every view reads the same keys
 /// through @AppStorage so a toggle in the panel updates the menu bar instantly.
+extension Notification.Name {
+    /// Posted the moment the appearance switch moves, so the panel can set its
+    /// NSAppearance and redraw without waiting for the next event or the async
+    /// UserDefaults change notification.
+    static let macbitAppearance = Notification.Name("MacBitAppearanceChanged")
+}
+
 enum Prefs {
     static let showHeight = "showHeight"
     static let showFee = "showFee"
