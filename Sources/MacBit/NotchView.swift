@@ -695,7 +695,7 @@ struct PriceChartView: View {
 
                 let ring = CGRect(x: p.x - 4, y: p.y - 4, width: 8, height: 8)
                 context.fill(Path(ellipseIn: ring), with: .color(Color.orange))
-                context.stroke(Path(ellipseIn: ring), with: Color.primary), lineWidth: 1)
+                context.stroke(Path(ellipseIn: ring), with: .color(Color.primary), lineWidth: 1)
             }
         }
         .frame(height: expanded ? 150 : 34)
