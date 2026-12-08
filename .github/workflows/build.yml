@@ -49,11 +49,19 @@ jobs:
       - name: Assemble MacBit.dmg
         run: |
           set -euo pipefail
-          STAGE="build/dmg"
-          rm -rf "$STAGE"; mkdir -p "$STAGE"
-          cp -R build/MacBit.app "$STAGE/"
-          ln -s /Applications "$STAGE/Applications"
-          hdiutil create -volname "MacBit" -srcfolder "$STAGE" -ov -format UDZO MacBit.dmg
+          # dmgbuild writes the .DS_Store itself rather than scripting Finder, so the
+          # install window keeps its background and icon positions on a headless
+          # runner. If it fails for any reason the plain volume is still shipped.
+          python3 -m pip install --quiet --break-system-packages dmgbuild 2>/dev/null \
+            || python3 -m pip install --quiet dmgbuild
+          if ! python3 -m dmgbuild -s Support/dmg-settings.py "MacBit" MacBit.dmg; then
+            echo "dmgbuild failed, falling back to a plain volume"
+            STAGE="build/dmg"
+            rm -rf "$STAGE"; mkdir -p "$STAGE"
+            cp -R build/MacBit.app "$STAGE/"
+            ln -s /Applications "$STAGE/Applications"
+            hdiutil create -volname "MacBit" -srcfolder "$STAGE" -ov -format UDZO MacBit.dmg
+          fi
           ls -lh MacBit.dmg
 
       - name: Upload app bundle
