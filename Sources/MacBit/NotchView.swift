@@ -250,7 +250,7 @@ struct NotchStats: View {
                 Button(action: { hudAdvanced.toggle() }) {
                     Text(hudAdvanced ? "Basic" : "Advanced")
                         .font(Theme.axis)
-                        .foregroundStyle(hudAdvanced ? Color.orange : Color.secondary)
+                        .foregroundStyle(Color.orange)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
