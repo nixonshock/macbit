@@ -26,7 +26,9 @@ final class NotchController {
     private var pinned = false
     private var outsideMonitor: Any?
 
-    private let panelWidth: CGFloat = 420
+    /// Read from the preference rather than fixed: the big layout is 500 pt wide,
+    /// and the panel frame is set outside SwiftUI so it cannot grow on its own.
+    private var panelWidth: CGFloat { Theme.hudWidth }
 
     init(store: StatsStore, addresses: AddressStore, news: NewsStore) {
         self.store = store
@@ -75,6 +77,23 @@ final class NotchController {
             queue: .main
         ) { [weak self] _ in
             self?.applyAppearance()
+        }
+
+        NotificationCenter.default.addObserver(
+            forName: .macbitLayout,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.refreshLayout()
+        }
+    }
+
+    /// Re-measure after the content width changed. Two passes, because the first
+    /// one measures the view at the old width and would keep the panel narrow.
+    func refreshLayout() {
+        layout()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
+            self?.layout()
         }
     }
 
@@ -220,7 +239,7 @@ final class NotchController {
         // A ScrollView-hosted settings sheet can measure short before it has been
         // laid out; falling back to a fixed height keeps it on screen instead of
         // collapsing the panel and tripping the hover-out hide.
-        if ui.expanded && height < 380 { height = 540 }
+        if ui.expanded && height < 380 { height = 540 * Theme.scale }
         height = min(max(height, 60), available)
         let inset = topInset(screen)
         let frame = NSRect(

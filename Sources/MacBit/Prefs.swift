@@ -7,6 +7,8 @@ extension Notification.Name {
     /// NSAppearance and redraw without waiting for the next event or the async
     /// UserDefaults change notification.
     static let macbitAppearance = Notification.Name("MacBitAppearanceChanged")
+    /// Posted when the HUD size changes; the panel frame is ours, not SwiftUI's.
+    static let macbitLayout = Notification.Name("MacBitLayoutChanged")
 }
 
 enum Prefs {
@@ -60,6 +62,9 @@ enum Prefs {
     static let notchHoverOpen = "notchHoverOpen"
     /// "auto" follows the system, "light" and "dark" pin the HUD.
     static let appearance = "appearance"
+    /// "normal" or "big": a wider HUD with a larger type ramp, so more of the
+    /// panel is readable without leaning in.
+    static let hudSize = "hudSize"
     static let watchedAddresses = "watchedAddresses"
     static let feeDropAlert = "feeDropAlert"
     static let feeDropTarget = "feeDropTarget"

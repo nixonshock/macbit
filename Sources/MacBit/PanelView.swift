@@ -204,6 +204,7 @@ struct SettingsContent: View {
     @AppStorage(Prefs.hudAdvanced) private var hudAdvanced: Bool = false
     @AppStorage(Prefs.notchHoverOpen) private var notchHover: Bool = false
     @AppStorage(Prefs.appearance) private var appearance: String = "auto"
+    @AppStorage(Prefs.hudSize) private var hudSize: String = "normal"
     /// Order and visibility read from one stored string, so every row is a view of
     /// the same value instead of a separate boolean that can drift.
     @AppStorage(Prefs.menuLayout) private var menuLayout: String = ""
@@ -277,6 +278,11 @@ struct SettingsContent: View {
         .onChange(of: appearance) { _ in
             NotificationCenter.default.post(name: .macbitAppearance, object: nil)
         }
+        .onChange(of: hudSize) { _ in
+            // The panel frame does not follow the SwiftUI content width, so it has
+            // to be re-measured explicitly after the new width has been laid out.
+            NotificationCenter.default.post(name: .macbitLayout, object: nil)
+        }
         .onChange(of: newsAlert) { value in
             if value { alerts.request() }
         }
@@ -314,6 +320,22 @@ struct SettingsContent: View {
                 .labelsHidden()
                 .frame(width: 150)
             }
+
+            settingRow("Size") {
+                Picker("", selection: $hudSize) {
+                    Text("Normal").tag("normal")
+                    Text("Big").tag("big")
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 130)
+            }
+            Text(hudSize == "big"
+                 ? "Wider HUD, larger type, taller charts."
+                 : "The compact HUD.")
+                .font(Theme.axis)
+                .foregroundStyle(.secondary)
+                .padding(.leading, 2)
 
             settingRow("Advanced view") {
                 Toggle("", isOn: $hudAdvanced)

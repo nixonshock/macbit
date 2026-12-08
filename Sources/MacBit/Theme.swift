@@ -4,29 +4,43 @@ import SwiftUI
 /// same data, so type sizes, icon hit areas, control order and number formatting
 /// are defined once here instead of drifting apart per view.
 enum Theme {
-    // Type ramp
-    static let title = Font.system(size: 13, weight: .semibold)
-    static let section = Font.system(size: 11, weight: .semibold)
-    static let rowLabel = Font.system(size: 12)
-    static let rowValue = Font.system(size: 13, weight: .medium)
-    static let body = Font.system(size: 13)
-    static let caption = Font.system(size: 11)
-    static let micro = Font.system(size: 10)
-    static let hero = Font.system(size: 16, weight: .semibold)
-    static let heroLabel = Font.system(size: 10, weight: .semibold)
-    static let chartTitle = Font.system(size: 9, weight: .bold)
-    static let miniValue = Font.system(size: 12, weight: .medium)
-    static let axis = Font.system(size: 8)
-    static let icon = Font.system(size: 12, weight: .semibold)
+    /// HUD scale. Computed rather than stored: a `static let` is evaluated once
+    /// per launch and would keep the old size after the user switches.
+    static var scale: CGFloat {
+        (UserDefaults.standard.string(forKey: Prefs.hudSize) ?? "normal") == "big" ? 1.25 : 1
+    }
 
-    // Control geometry
-    static let iconHit = CGSize(width: 22, height: 20)
+    static var hudWidth: CGFloat { scale > 1 ? 500 : 420 }
+
+    private static func sized(_ value: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        .system(size: (value * scale).rounded(), weight: weight)
+    }
+
+    /// Type ramp. Every size goes through `sized` so the big layout grows the
+    /// whole ramp instead of leaving labels at reading size around bigger numbers.
+    static var title: Font { sized(13, .semibold) }
+    static var section: Font { sized(11, .semibold) }
+    static var rowLabel: Font { sized(12) }
+    static var rowValue: Font { sized(13, .medium) }
+    static var body: Font { sized(13) }
+    static var caption: Font { sized(11) }
+    static var micro: Font { sized(10) }
+    static var hero: Font { sized(16, .semibold) }
+    static var heroLabel: Font { sized(10, .semibold) }
+    static var chartTitle: Font { sized(9, .bold) }
+    static var miniValue: Font { sized(12, .medium) }
+    static var axis: Font { sized(8) }
+    static var icon: Font { sized(12, .semibold) }
+
+    // Control geometry — scales with the ramp so bigger text never sits behind a
+    // hit area sized for the small layout.
+    static var iconHit: CGSize { CGSize(width: 22 * scale, height: 20 * scale) }
 
     // Spacing
-    static let rowSpacing: CGFloat = 9
-    static let notchSpacing: CGFloat = 11
-    static let inset: CGFloat = 14
-    static let insetWide: CGFloat = 16
+    static var rowSpacing: CGFloat { 9 * scale }
+    static var notchSpacing: CGFloat { 11 * scale }
+    static var inset: CGFloat { 14 * scale }
+    static var insetWide: CGFloat { 16 * scale }
 
     // Surfaces
     static let hairline = Color.primary.opacity(0.10)
@@ -44,7 +58,7 @@ struct IconButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: size, weight: weight))
+                .font(.system(size: size * Theme.scale, weight: weight))
                 .frame(width: Theme.iconHit.width, height: Theme.iconHit.height)
                 .contentShape(Rectangle())
         }
