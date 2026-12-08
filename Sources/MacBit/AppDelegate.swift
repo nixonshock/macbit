@@ -29,7 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // it straight on the settings sheet.
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
             button.action = #selector(statusItemClicked(_:))
-            button.toolTip = "MacBit"
+            button.toolTip = "MacRabbit"
         }
         statusItem = item
 

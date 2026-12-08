@@ -1,4 +1,4 @@
-# MacBit
+# MacRabbit
 
 Bitcoin in your Mac menu bar — block height, fee rate, mempool backlog, difficulty
 adjustment, halving countdown and price. Menu bar only: no window, no Dock icon,
@@ -69,7 +69,7 @@ The status item is always there with your segments. **Click opens** picks the su
 ## News
 
 The notch shows Bitcoin Magazine headlines, refreshed every 10 minutes while a
-surface is active. The feed only publishes its 10 newest items, so MacBit keeps the
+surface is active. The feed only publishes its 10 newest items, so MacRabbit keeps the
 last 20 by merging each fetch into what it already had (deduped by link, newest
 first, everything past 20 purged) and persisting the list across launches.
 
@@ -123,14 +123,14 @@ Click the status item for the full panel; the sliders button opens settings.
 
 ## Install
 
-Download `MacBit.zip` from the latest release, unzip, drag **MacBit.app** into
+Download `MacRabbit.zip` from the latest release, unzip, drag **MacRabbit.app** into
 /Applications.
 
 The build is ad-hoc signed, so the first launch is blocked by Gatekeeper. Clear
 the quarantine flag once:
 
 ```bash
-xattr -dr com.apple.quarantine /Applications/MacBit.app
+xattr -dr com.apple.quarantine /Applications/MacRabbit.app
 ```
 
 GUI route: try to open it once, dismiss the dialog, then System Settings →

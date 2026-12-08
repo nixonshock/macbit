@@ -5,8 +5,8 @@
     <key>CFBundleDevelopmentRegion</key><string>en</string>
     <key>CFBundleExecutable</key><string>MacBit</string>
     <key>CFBundleIdentifier</key><string>com.nixonshock.MacBit</string>
-    <key>CFBundleName</key><string>MacBit</string>
-    <key>CFBundleDisplayName</key><string>MacBit</string>
+    <key>CFBundleName</key><string>MacRabbit</string>
+    <key>CFBundleDisplayName</key><string>MacRabbit</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundleShortVersionString</key><string>0.42.0</string>

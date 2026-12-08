@@ -61,7 +61,7 @@ struct PanelView: View {
             IconButton(symbol: "slider.horizontal.3", help: "Settings") {
                 ui.showSettings.toggle()
             }
-            IconButton(symbol: "power", help: "Quit MacBit") {
+            IconButton(symbol: "power", help: "Quit MacRabbit") {
                 NSApplication.shared.terminate(nil)
             }
         }
@@ -586,7 +586,7 @@ struct SettingsContent: View {
                     .foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
-                Text("Registers MacBit as a login item, so it starts with macOS. The switch mirrors System Settings \u{203A} General \u{203A} Login Items.")
+                Text("Registers MacRabbit as a login item, so it starts with macOS. The switch mirrors System Settings \u{203A} General \u{203A} Login Items.")
                     .font(Theme.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds "MacBit.app" and installs it into /Applications.
+# Builds "MacRabbit.app" and installs it into /Applications.
 # Usage:  ./install.sh            build + install + launch
 #         ./install.sh --no-install   just build into ./build
 set -euo pipefail
@@ -15,11 +15,11 @@ echo "▸ Compiling (first build takes a minute)…"
 swift build -c release
 BIN_DIR="$(swift build -c release --show-bin-path)"
 
-APP="build/MacBit.app"
+APP="build/MacRabbit.app"
 echo "▸ Assembling $APP"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN_DIR/MacBit" "$APP/Contents/MacOS/MacBit"
+cp "$BIN_DIR/MacRabbit" "$APP/Contents/MacOS/MacRabbit"
 cp Support/Info.plist "$APP/Contents/Info.plist"
 cp Support/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
@@ -37,8 +37,8 @@ if [[ ! -w "$DEST" ]]; then
   DEST="$HOME/Applications"
   mkdir -p "$DEST"
 fi
-pkill -x MacBit 2>/dev/null || true
-rm -rf "$DEST/MacBit.app"
-ditto "$APP" "$DEST/MacBit.app"
-echo "✓ Installed to $DEST/MacBit.app"
-open "$DEST/MacBit.app"
+pkill -x MacRabbit 2>/dev/null || true
+rm -rf "$DEST/MacRabbit.app"
+ditto "$APP" "$DEST/MacRabbit.app"
+echo "✓ Installed to $DEST/MacRabbit.app"
+open "$DEST/MacRabbit.app"

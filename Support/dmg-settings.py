@@ -12,7 +12,7 @@ import os
 
 ROOT = os.environ.get("MACBIT_ROOT", os.getcwd())
 
-app = os.path.join(ROOT, "build", "MacBit.app")
+app = os.path.join(ROOT, "build", "MacRabbit.app")
 
 files = [app]
 symlinks = {"Applications": "/Applications"}
@@ -27,7 +27,7 @@ text_size = 13
 
 window_rect = ((220, 160), (560, 360))
 icon_locations = {
-    "MacBit.app": (150, 170),
+    "MacRabbit.app": (150, 170),
     "Applications": (410, 170),
 }
 

@@ -266,7 +266,7 @@ struct NotchStats: View {
                 IconButton(symbol: "slider.horizontal.3", help: "Settings", size: 12) {
                     ui.expanded = true
                 }
-                IconButton(symbol: "power", help: "Quit MacBit", size: 12) {
+                IconButton(symbol: "power", help: "Quit MacRabbit", size: 12) {
                     NSApplication.shared.terminate(nil)
                 }
             }

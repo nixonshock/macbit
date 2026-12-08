@@ -26,11 +26,11 @@ jobs:
       - name: Build (release)
         run: swift build -c release
 
-      - name: Assemble MacBit.app
+      - name: Assemble MacRabbit.app
         run: |
           set -euo pipefail
           BIN_DIR="$(swift build -c release --show-bin-path)"
-          APP="build/MacBit.app"
+          APP="build/MacRabbit.app"
           rm -rf "$APP"
           mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
           cp "$BIN_DIR/MacBit" "$APP/Contents/MacOS/MacBit"
@@ -43,10 +43,10 @@ jobs:
           fi
           codesign --force --deep --sign - "$APP"
           codesign --verify --verbose=2 "$APP"
-          ditto -c -k --keepParent "$APP" MacBit.zip
-          ls -lh MacBit.zip
+          ditto -c -k --keepParent "$APP" MacRabbit.zip
+          ls -lh MacRabbit.zip
 
-      - name: Assemble MacBit.dmg
+      - name: Assemble MacRabbit.dmg
         run: |
           set -euo pipefail
           # dmgbuild writes the .DS_Store itself rather than scripting Finder, so the
@@ -54,23 +54,23 @@ jobs:
           # runner. If it fails for any reason the plain volume is still shipped.
           python3 -m pip install --quiet --break-system-packages dmgbuild 2>/dev/null \
             || python3 -m pip install --quiet dmgbuild
-          if ! python3 -m dmgbuild -s Support/dmg-settings.py "MacBit" MacBit.dmg; then
+          if ! python3 -m dmgbuild -s Support/dmg-settings.py "MacRabbit" MacRabbit.dmg; then
             echo "dmgbuild failed, falling back to a plain volume"
             STAGE="build/dmg"
             rm -rf "$STAGE"; mkdir -p "$STAGE"
-            cp -R build/MacBit.app "$STAGE/"
+            cp -R build/MacRabbit.app "$STAGE/"
             ln -s /Applications "$STAGE/Applications"
-            hdiutil create -volname "MacBit" -srcfolder "$STAGE" -ov -format UDZO MacBit.dmg
+            hdiutil create -volname "MacRabbit" -srcfolder "$STAGE" -ov -format UDZO MacRabbit.dmg
           fi
-          ls -lh MacBit.dmg
+          ls -lh MacRabbit.dmg
 
       - name: Upload app bundle
         uses: actions/upload-artifact@v4
         with:
-          name: MacBit-${{ github.sha }}
+          name: MacRabbit-${{ github.sha }}
           path: |
-            MacBit.zip
-            MacBit.dmg
+            MacRabbit.zip
+            MacRabbit.dmg
           if-no-files-found: error
           retention-days: 30
 
@@ -79,6 +79,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            MacBit.zip
-            MacBit.dmg
+            MacRabbit.zip
+            MacRabbit.dmg
           generate_release_notes: true

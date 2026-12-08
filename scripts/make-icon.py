@@ -19,10 +19,11 @@ import io
 import struct
 import sys
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 TILE = (30, 34, 51, 255)          # deep navy - neutral, not crypto-coded
 RABBIT = (252, 253, 255, 255)
+FONT_PATH = "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
 GLOSS = 16
 MASTER = 512
 SUPERSAMPLE = 2
@@ -52,14 +53,14 @@ def rounded_mask(size: int) -> Image.Image:
     return mask
 
 
-def rabbit_layer(size: int, colour=TILE) -> Image.Image:
-    """Rabbit head as a silhouette, with eyes and nose punched in `colour`."""
+def rabbit_layer(size: int, colour=TILE, label: str = "bit") -> Image.Image:
+    """Rabbit head as a flat silhouette."""
     layer = Image.new("RGBA", (size, size), (0, 0, 0, 0))
 
     # Ears: two rounded lozenges, splayed outwards so the gap between them reads as
     # a head notch rather than a single blob.
-    ear_w, ear_h = int(size * 0.135), int(size * 0.46)
-    for angle, offset in ((-14, -size * 0.115), (14, size * 0.115)):
+    ear_w, ear_h = int(size * 0.120), int(size * 0.54)
+    for angle, offset in ((-18, -size * 0.140), (18, size * 0.140)):
         ear = Image.new("RGBA", (ear_w, ear_h), (0, 0, 0, 0))
         ImageDraw.Draw(ear).ellipse([(0, 0), (ear_w - 1, ear_h - 1)], fill=RABBIT)
         ear = ear.rotate(angle, expand=True, resample=Image.BICUBIC)
@@ -67,7 +68,7 @@ def rabbit_layer(size: int, colour=TILE) -> Image.Image:
             ear,
             (
                 int(size * 0.5 - ear.width / 2 + offset),
-                int(size * 0.5 - ear.height / 2 - size * 0.085),
+                int(size * 0.5 - ear.height / 2 - size * 0.100),
             ),
         )
 
@@ -80,24 +81,23 @@ def rabbit_layer(size: int, colour=TILE) -> Image.Image:
         fill=RABBIT,
     )
 
-    # Face cut-outs, in the tile colour so they read as holes rather than paint.
-    draw = ImageDraw.Draw(layer)
-    eye = size * 0.019
-    for dx in (-0.075, 0.075):
-        cx, cy = size * (0.5 + dx), size * 0.545
-        draw.ellipse([(cx - eye, cy - eye), (cx + eye, cy + eye)], fill=colour)
-    draw.polygon(
-        [
-            (size * 0.5 - size * 0.020, size * 0.615),
-            (size * 0.5 + size * 0.020, size * 0.615),
-            (size * 0.5, size * 0.645),
-        ],
-        fill=colour,
-    )
+    # "bit" cut out of the head. At 128 px and above it names the app; below that it
+    # closes up into part of the silhouette, which is the point - a mark that degrades
+    # into a clean shape rather than into mush.
+    if label:
+        draw = ImageDraw.Draw(layer)
+        font = ImageFont.truetype(FONT_PATH, int(size * 0.115))
+        box = font.getbbox(label)
+        draw.text(
+            (size * 0.5 - (box[2] - box[0]) / 2 - box[0], size * 0.60 - (box[3] - box[1]) / 2 - box[1]),
+            label,
+            font=font,
+            fill=colour,
+        )
     return layer
 
 
-def master() -> Image.Image:
+def master(label: str = "bit") -> Image.Image:
     size = MASTER * SUPERSAMPLE
     mask = rounded_mask(size)
 
@@ -114,7 +114,7 @@ def master() -> Image.Image:
     )
 
     icon = Image.alpha_composite(
-        icon, Image.composite(rabbit_layer(size), Image.new("RGBA", (size, size), (0, 0, 0, 0)), mask)
+        icon, Image.composite(rabbit_layer(size, label=label), Image.new("RGBA", (size, size), (0, 0, 0, 0)), mask)
     )
 
     rim = Image.new("RGBA", (size, size), (0, 0, 0, 0))
@@ -138,9 +138,15 @@ def png_bytes(image: Image.Image) -> bytes:
 
 
 def build(path: str) -> None:
-    base = master()
+    # Optical sizing: the wordmark only exists where it can be read. Below 256 px it
+    # collapses into a dark smudge on the face, so those chunks get the plain
+    # silhouette instead.
+    detailed = master("bit")
+    plain = master("")
+
     body = b""
     for kind, size in CHUNKS.items():
+        base = detailed if size >= 256 else plain
         payload = png_bytes(base.resize((size, size), Image.LANCZOS))
         body += kind.encode("ascii") + struct.pack(">I", len(payload) + 8) + payload
 

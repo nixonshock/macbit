@@ -41,7 +41,7 @@ final class Alerts: ObservableObject {
     }
 
     func postTest() {
-        post(title: "MacBit notifications work", body: "This is what a new block will look like.")
+        post(title: "MacRabbit notifications work", body: "This is what a new block will look like.")
     }
 
     /// One tap from settings: ask for permission, then prove it works. Waiting for
