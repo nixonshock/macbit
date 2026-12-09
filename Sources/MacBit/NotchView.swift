@@ -601,9 +601,8 @@ struct PriceChartView: View {
 
     /// Green when the window closed up, red when it closed down. The hover readout
     /// is a block time and price, not a change, so it stays neutral.
-    private var readoutColor: Color {
-        guard hoveredMarker == nil,
-              let first = prices.first, let last = prices.last, first > 0 else { return .secondary }
+    private var changeColor: Color {
+        guard let first = prices.first, let last = prices.last, first > 0 else { return .secondary }
         let change = last / first - 1
         if abs(change) < 0.0005 { return .secondary }
         return change > 0 ? .green : .red
@@ -638,18 +637,22 @@ struct PriceChartView: View {
         return best
     }
 
-    private var readout: String {
-        if let marker = hoveredMarker {
-            var parts = ["#" + Fmt.grouped(marker.height), Self.clock.string(from: Date(timeIntervalSince1970: marker.t))]
-            if let price = priceNear(marker.t) {
-                parts.append(Fmt.fiatValue(price, currency: currency))
-            }
-            return parts.joined(separator: " \u{00B7} ")
+    /// The move across the window, shown next to the title: it describes the line,
+    /// so it belongs with the label rather than floating at the far right next to a
+    /// statistic about blocks.
+    private var windowChange: String {
+        guard let first = prices.first, let last = prices.last, first > 0 else { return "" }
+        return Fmt.signedPercent((last / first - 1) * 100)
+    }
+
+    /// Hovering a block dot replaces the right-hand side with that block's details.
+    private var hoverReadout: String? {
+        guard let marker = hoveredMarker else { return nil }
+        var parts = ["#" + Fmt.grouped(marker.height), Self.clock.string(from: Date(timeIntervalSince1970: marker.t))]
+        if let price = priceNear(marker.t) {
+            parts.append(Fmt.fiatValue(price, currency: currency))
         }
-        if let first = prices.first, let last = prices.last, first > 0 {
-            return Fmt.signedPercent((last / first - 1) * 100)
-        }
-        return ""
+        return parts.joined(separator: " \u{00B7} ")
     }
 
     var body: some View {
@@ -658,11 +661,19 @@ struct PriceChartView: View {
                 Text("PRICE \u{00B7} 4H")
                     .font(Theme.chartTitle)
                     .foregroundStyle(.secondary)
-                Spacer(minLength: 4)
-                Text(readout)
+                Text(windowChange)
                     .font(Theme.micro)
-                    .foregroundStyle(readoutColor)
+                    .foregroundStyle(changeColor)
                     .monospacedDigit()
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                if let hover = hoverReadout {
+                    Text(hover)
+                        .font(Theme.micro)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                }
                 if let counter = blockCounter {
                     Text(counter)
                         .font(Theme.axis)
