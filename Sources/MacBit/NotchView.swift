@@ -111,6 +111,11 @@ struct NotchStats: View {
 
     var body: some View {
         VStack(spacing: 11) {
+            toolbar
+            Rectangle()
+                .fill(Color.primary.opacity(0.08))
+                .frame(height: 1)
+
             HStack(spacing: 0) {
                 cell("BLOCK", blockValue, wide: true)
                 verticalDivider
@@ -242,38 +247,43 @@ struct NotchStats: View {
                 }
             }
 
-            HStack(spacing: 6) {
-                Text(store.lastUpdated.map { "Updated " + Fmt.ago($0) } ?? "Updating\u{2026}")
-                    .font(Theme.caption)
-                    .foregroundStyle(.secondary)
-                Spacer(minLength: 4)
-                Button(action: { hudAdvanced.toggle() }) {
-                    Text(hudAdvanced ? "Basic" : "Advanced")
-                        .font(Theme.axis)
-                        .foregroundStyle(Color.orange)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help(hudAdvanced ? "Hide charts and news" : "Show charts and news")
-                IconButton(symbol: "arrow.clockwise", help: "Refresh now") {
-                    store.refresh()
-                }
-                if !newsInNotch {
-                    IconButton(symbol: "newspaper", help: "Show news", size: 12) {
-                        newsInNotch = true
-                    }
-                }
-                IconButton(symbol: "slider.horizontal.3", help: "Settings", size: 12) {
-                    ui.expanded = true
-                }
-                IconButton(symbol: "power", help: "Quit MacRabbit", size: 12) {
-                    NSApplication.shared.terminate(nil)
-                }
-            }
         }
         .padding(.horizontal, Theme.insetWide)
         .padding(.top, 12)
         .padding(.bottom, 10)
+    }
+
+    /// Status and controls live at the top, like every other menu bar popover: the
+    /// things you reach for are the first row, not something you scroll to.
+    private var toolbar: some View {
+        HStack(spacing: 6) {
+            Text(store.lastUpdated.map { "Updated " + Fmt.ago($0) } ?? "Updating\u{2026}")
+                .font(Theme.caption)
+                .foregroundStyle(.secondary)
+            Spacer(minLength: 4)
+            Button(action: { hudAdvanced.toggle() }) {
+                Text(hudAdvanced ? "Basic" : "Advanced")
+                    .font(Theme.axis)
+                    .foregroundStyle(Color.orange)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(hudAdvanced ? "Hide charts and news" : "Show charts and news")
+            IconButton(symbol: "arrow.clockwise", help: "Refresh now") {
+                store.refresh()
+            }
+            if !newsInNotch {
+                IconButton(symbol: "newspaper", help: "Show news", size: 12) {
+                    newsInNotch = true
+                }
+            }
+            IconButton(symbol: "slider.horizontal.3", help: "Settings", size: 12) {
+                ui.expanded = true
+            }
+            IconButton(symbol: "power", help: "Quit MacRabbit", size: 12) {
+                NSApplication.shared.terminate(nil)
+            }
+        }
     }
 
     private var verticalDivider: some View {
