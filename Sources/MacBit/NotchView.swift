@@ -552,6 +552,26 @@ struct PriceChartView: View {
 
     private let window: Double = 4 * 3600
 
+    /// Blocks found inside the same four hour window as the line. Twenty-four is the
+    /// protocol target at one block per ten minutes, so the percentage is against
+    /// that: under 100% means blocks are arriving slower than target, not that the
+    /// network is congested.
+    private var blocksInWindow: Int {
+        markers.filter { $0.t >= now - window }.count
+    }
+
+    private var blockPercent: Int {
+        Int((Double(blocksInWindow) / 24 * 100).rounded())
+    }
+
+    private var blockCounter: String? {
+        markers.isEmpty ? nil : "\(blocksInWindow)/24 blocks \u{00B7} \(blockPercent)%"
+    }
+
+    private var blockCounterColor: Color {
+        blockPercent < 70 ? .orange : .secondary
+    }
+
     private static let clock: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateFormat = "HH:mm"
@@ -610,6 +630,14 @@ struct PriceChartView: View {
                 Text("PRICE \u{00B7} 4H")
                     .font(Theme.chartTitle)
                     .foregroundStyle(.secondary)
+                if let counter = blockCounter {
+                    Text(counter)
+                        .font(Theme.axis)
+                        .foregroundStyle(blockCounterColor)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .help("Blocks mined in the last four hours. 24 is the protocol target.")
+                }
                 Spacer(minLength: 4)
                 Text(readout)
                     .font(Theme.micro)

@@ -28,7 +28,12 @@ final class BlockMarkers {
     /// Backfill only when the window is thin — a running app already has the tip
     /// and every block since it launched.
     func needsSeed(count: Int = 6) -> Bool {
-        markers.count < count
+        if markers.count < count { return true }
+        // A window that starts well inside the last four hours is missing its head —
+        // the app was closed earlier, and counting what is here would undercount the
+        // blocks-in-window figure instead of showing it wrong silently.
+        guard let first = markers.first else { return true }
+        return first.t > Date().timeIntervalSince1970 - window + 900
     }
 
     func seed(_ points: [(height: Int, t: Double)]) {
