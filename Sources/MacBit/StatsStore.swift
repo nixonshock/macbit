@@ -107,6 +107,7 @@ final class StatsStore: ObservableObject {
         blockMarkers = blockStore.markers
         feeHistory.backfillIfNeeded()
         backfillPriceIfNeeded()
+        seedBlockMarkersIfNeeded()
 
         DispatchQueue.main.async { [weak self] in
             self?.start()
@@ -115,6 +116,21 @@ final class StatsStore: ObservableObject {
 
     deinit {
         timer?.invalidate()
+    }
+
+    /// Block markers are seeded from their own request rather than piggybacking on
+    /// the fee backfill: the fee history only refetches when *its* samples are thin,
+    /// so after the app had been closed the markers could stay partial and the
+    /// blocks-in-window counter would undercount.
+    private func seedBlockMarkersIfNeeded() {
+        guard blockStore.needsSeed() else { return }
+        Task { [weak self] in
+            let points = (try? await API.feeRateHistory()) ?? []
+            guard !points.isEmpty else { return }
+            await MainActor.run {
+                self?.blockStore.seed(points.map { (height: $0.avgHeight, t: $0.timestamp) })
+            }
+        }
     }
 
     /// CoinGecko's five minute range history, only when the window has a hole.
@@ -171,6 +187,7 @@ final class StatsStore: ObservableObject {
         lastHistorySync = now
         if force || needsPrice { backfillPriceIfNeeded(force: true) }
         if force || needsFee { feeHistory.resync(force: true) }
+        seedBlockMarkersIfNeeded()
     }
 
     private var refreshInterval: TimeInterval {

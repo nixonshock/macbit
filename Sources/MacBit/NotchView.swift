@@ -564,8 +564,16 @@ struct PriceChartView: View {
         Int((Double(blocksInWindow) / 24 * 100).rounded())
     }
 
+    /// The count is only shown when the stored window really reaches back four
+    /// hours. A partial window would print a low number that reads as a network
+    /// fact when it is a gap in what this app happened to record.
+    private var markersCoverWindow: Bool {
+        guard let first = markers.first else { return false }
+        return first.t <= now - window + 900
+    }
+
     private var blockCounter: String? {
-        markers.isEmpty ? nil : "\(blocksInWindow)/24 blocks \u{00B7} \(blockPercent)%"
+        markersCoverWindow ? "\(blocksInWindow)/24 blocks \u{00B7} \(blockPercent)%" : nil
     }
 
     private var blockCounterColor: Color {
@@ -580,6 +588,16 @@ struct PriceChartView: View {
 
     private var now: Double { Date().timeIntervalSince1970 }
     private var prices: [Double] { samples.map { $0.p } }
+
+    /// Green when the window closed up, red when it closed down. The hover readout
+    /// is a block time and price, not a change, so it stays neutral.
+    private var readoutColor: Color {
+        guard hoveredMarker == nil,
+              let first = prices.first, let last = prices.last, first > 0 else { return .secondary }
+        let change = last / first - 1
+        if abs(change) < 0.0005 { return .secondary }
+        return change > 0 ? .green : .red
+    }
     private var low: Double { (prices.min() ?? 0) * 0.9995 }
     private var high: Double { max((prices.max() ?? 1) * 1.0005, low + 1) }
 
@@ -630,6 +648,11 @@ struct PriceChartView: View {
                 Text("PRICE \u{00B7} 4H")
                     .font(Theme.chartTitle)
                     .foregroundStyle(.secondary)
+                Spacer(minLength: 4)
+                Text(readout)
+                    .font(Theme.micro)
+                    .foregroundStyle(readoutColor)
+                    .monospacedDigit()
                 if let counter = blockCounter {
                     Text(counter)
                         .font(Theme.axis)
@@ -638,11 +661,6 @@ struct PriceChartView: View {
                         .lineLimit(1)
                         .help("Blocks mined in the last four hours. 24 is the protocol target.")
                 }
-                Spacer(minLength: 4)
-                Text(readout)
-                    .font(Theme.micro)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
                 IconButton(
                     symbol: expanded ? "minus.magnifyingglass" : "plus.magnifyingglass",
                     help: expanded ? "Smaller chart" : "Bigger chart",
