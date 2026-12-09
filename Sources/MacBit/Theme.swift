@@ -4,16 +4,17 @@ import SwiftUI
 /// same data, so type sizes, icon hit areas, control order and number formatting
 /// are defined once here instead of drifting apart per view.
 enum Theme {
-    /// HUD scale. Computed rather than stored: a `static let` is evaluated once
-    /// per launch and would keep the old size after the user switches.
-    static var scale: CGFloat {
-        (UserDefaults.standard.string(forKey: Prefs.hudSize) ?? "normal") == "big" ? 1.25 : 1
+    /// Big is a wider HUD with a 2 pt larger type ramp — not a zoom. Scaling
+    /// everything by 1.25 pushed the footer past the bottom of the screen, which is
+    /// how the settings and quit buttons became unreachable.
+    static var big: Bool {
+        (UserDefaults.standard.string(forKey: Prefs.hudSize) ?? "normal") == "big"
     }
 
-    static var hudWidth: CGFloat { scale > 1 ? 500 : 420 }
+    static var hudWidth: CGFloat { big ? 480 : 420 }
 
     private static func sized(_ value: CGFloat, _ weight: Font.Weight = .regular) -> Font {
-        .system(size: (value * scale).rounded(), weight: weight)
+        .system(size: value + (big ? 2 : 0), weight: weight)
     }
 
     /// Type ramp. Every size goes through `sized` so the big layout grows the
@@ -34,13 +35,13 @@ enum Theme {
 
     // Control geometry — scales with the ramp so bigger text never sits behind a
     // hit area sized for the small layout.
-    static var iconHit: CGSize { CGSize(width: 22 * scale, height: 20 * scale) }
+    static var iconHit: CGSize { CGSize(width: big ? 24 : 22, height: big ? 22 : 20) }
 
-    // Spacing
-    static var rowSpacing: CGFloat { 9 * scale }
-    static var notchSpacing: CGFloat { 11 * scale }
-    static var inset: CGFloat { 14 * scale }
-    static var insetWide: CGFloat { 16 * scale }
+    // Spacing — one point of extra air, not a proportional stretch.
+    static var rowSpacing: CGFloat { big ? 10 : 9 }
+    static var notchSpacing: CGFloat { big ? 12 : 11 }
+    static var inset: CGFloat { big ? 15 : 14 }
+    static var insetWide: CGFloat { big ? 17 : 16 }
 
     // Surfaces
     static let hairline = Color.primary.opacity(0.10)
@@ -58,7 +59,7 @@ struct IconButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: size * Theme.scale, weight: weight))
+                .font(.system(size: size, weight: weight))
                 .frame(width: Theme.iconHit.width, height: Theme.iconHit.height)
                 .contentShape(Rectangle())
         }

@@ -239,8 +239,12 @@ final class NotchController {
         // A ScrollView-hosted settings sheet can measure short before it has been
         // laid out; falling back to a fixed height keeps it on screen instead of
         // collapsing the panel and tripping the hover-out hide.
-        if ui.expanded && height < 380 { height = 540 * Theme.scale }
+        if ui.expanded && height < 380 { height = 540 }
+        // Never taller than the screen: the footer carries Settings and Quit, and a
+        // clipped footer is unreachable, not merely ugly.
+        let wanted = height
         height = min(max(height, 60), available)
+        if wanted > available { NSLog("MacRabbit: content %.0fpt clamped to %.0fpt", wanted, available) }
         let inset = topInset(screen)
         let frame = NSRect(
             x: screen.frame.midX - panelWidth / 2,

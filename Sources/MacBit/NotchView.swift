@@ -237,7 +237,7 @@ struct NotchStats: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .frame(maxHeight: 190 * Theme.scale)
+                    .frame(maxHeight: 190)
                     .padding(.top, 2)
                 }
             }
@@ -443,7 +443,7 @@ struct FeeChartView: View {
         .font(Theme.axis)
         .foregroundStyle(.secondary)
         .monospacedDigit()
-        .frame(width: 28, height: expanded ? 150 * Theme.scale : 34 * Theme.scale, alignment: .trailing)
+        .frame(width: 28, height: expanded ? 150 : 34, alignment: .trailing)
     }
 
     private var plot: some View {
@@ -505,7 +505,7 @@ struct FeeChartView: View {
             let marker = Path(ellipseIn: CGRect(x: dot.x - 2, y: dot.y - 2, width: 4.5, height: 4.5))
             context.fill(marker, with: .color(Color.green))
         }
-        .frame(height: expanded ? 150 * Theme.scale : 34 * Theme.scale)
+        .frame(height: expanded ? 150 : 34)
         .background(Color.primary.opacity(0.04))
         .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
     }
@@ -647,7 +647,7 @@ struct PriceChartView: View {
         .font(Theme.axis)
         .foregroundStyle(.secondary)
         .monospacedDigit()
-        .frame(width: 28, height: expanded ? 150 * Theme.scale : 34 * Theme.scale, alignment: .trailing)
+        .frame(width: 28, height: expanded ? 150 : 34, alignment: .trailing)
     }
 
     private var plot: some View {
@@ -725,7 +725,7 @@ struct PriceChartView: View {
                 context.stroke(Path(ellipseIn: ring), with: .color(Color.primary), lineWidth: 1)
             }
         }
-        .frame(height: expanded ? 150 * Theme.scale : 34 * Theme.scale)
+        .frame(height: expanded ? 150 : 34)
         .background(GeometryReader { geo in
             Color.clear.onAppear { plotWidth = geo.size.width }
         })
