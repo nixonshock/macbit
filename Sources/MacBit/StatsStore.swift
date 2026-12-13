@@ -48,6 +48,7 @@ final class StatsStore: ObservableObject {
     @Published private(set) var fees: FeeEstimates?
     @Published private(set) var mempool: MempoolStats?
     @Published private(set) var difficulty: DifficultyAdjustment?
+    @Published private(set) var mining: MiningStats?
     @Published private(set) var price: PriceSnapshot?
     @Published private(set) var lastUpdated: Date?
     @Published private(set) var lastError: String?
@@ -70,6 +71,7 @@ final class StatsStore: ObservableObject {
     private var paused = false
     private var lastHeight: Int?
     private var lastDifficulty: Double?
+    private var lastHashrateFetch: Date?
     private let priceHistory = PriceHistory()
     private let feeHistory = FeeHistory()
     private let blockStore = BlockMarkers()
@@ -196,8 +198,21 @@ final class StatsStore: ObservableObject {
     }
 
     func tick() {
+        refreshHashrateIfNeeded()
         if let last = lastAttempt, Date().timeIntervalSince(last) < refreshInterval { return }
         refresh(scope: .needed)
+    }
+
+    /// Hashrate and network difficulty move per retarget, not per second, and the
+    /// payload is ~100 KB, so it is fetched on a fifteen minute clock of its own
+    /// rather than riding the sixty second refresh.
+    func refreshHashrateIfNeeded(force: Bool = false) {
+        if !force, let last = lastHashrateFetch, Date().timeIntervalSince(last) < 900 { return }
+        lastHashrateFetch = Date()
+        Task { [weak self] in
+            let stats = try? await API.miningStats()
+            await MainActor.run { if let stats { self?.mining = stats } }
+        }
     }
 
     /// Called when a panel opens: the panel shows every field, so a stale number
@@ -277,7 +292,9 @@ final class StatsStore: ObservableObject {
             if let price = self.price {
                 title += " (" + Fmt.fiatValue(price.fiatPerBtc, currency: price.currency) + ")"
             }
-            Alerts.shared.post(title: title, body: "\(Fmt.grouped(block.tx_count)) transactions")
+            var body = "\(Fmt.grouped(block.tx_count)) transactions"
+            if let pool = block.extras?.pool?.name { body += " \u{00B7} " + pool }
+            Alerts.shared.post(title: title, body: body)
         }
 
         if let previous = lastDifficulty, previous > 0, let current = block.difficulty {

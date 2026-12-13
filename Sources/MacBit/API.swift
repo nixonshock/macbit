@@ -65,6 +65,10 @@ enum API {
         try await decode("https://mempool.space/api/mempool", as: MempoolStats.self)
     }
 
+    static func miningStats() async throws -> MiningStats {
+        try await decode("https://mempool.space/api/v1/mining/hashrate/3d", as: MiningStats.self)
+    }
+
     static func difficultyAdjustment() async throws -> DifficultyAdjustment {
         try await decode("https://mempool.space/api/v1/difficulty-adjustment", as: DifficultyAdjustment.self)
     }

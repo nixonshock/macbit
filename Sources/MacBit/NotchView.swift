@@ -118,6 +118,7 @@ struct NotchStats: View {
 
             HStack(spacing: 0) {
                 cell("BLOCK", blockValue, wide: true)
+                    .help(values.blockCaption ?? "Latest block")
                 verticalDivider
                 cell(feeLabel, feeValue, wide: true, labelColor: feeLabelColor)
                 verticalDivider
@@ -135,6 +136,14 @@ struct NotchStats: View {
                     Text(estimate)
                         .font(Theme.caption)
                         .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
+                if let network = values.networkCaption {
+                    Text(network)
+                        .font(Theme.caption)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
 

@@ -84,10 +84,30 @@ struct DifficultyAdjustment: Decodable {
     let estimatedRetargetDate: Double
 }
 
+/// The miner that found a block, when mempool.space knows it.
+struct BlockPool: Decodable {
+    let name: String
+}
+
+struct BlockExtras: Decodable {
+    let pool: BlockPool?
+}
+
+/// `/v1/mining/hashrate/3d` — network hashrate in H/s and the difficulty in force.
+/// Only fetched every fifteen minutes: the figures move per retarget, not per second.
+struct MiningStats: Decodable {
+    let currentHashrate: Double
+    let currentDifficulty: Double
+
+    /// Exahashes per second, which is how the network is discussed.
+    var exahashes: Double { currentHashrate / 1e18 }
+}
+
 struct BlockSummary: Decodable {
     let height: Int
     let timestamp: Double
     let tx_count: Int
+    let extras: BlockExtras?
     /// Changed only by a retarget, which is how a difficulty adjustment is
     /// detected: two consecutive blocks with different difficulty.
     let difficulty: Double?

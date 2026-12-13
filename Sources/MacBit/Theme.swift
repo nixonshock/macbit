@@ -106,6 +106,7 @@ struct Values {
     let price: PriceSnapshot?
     let mempool: MempoolStats?
     let difficulty: DifficultyAdjustment?
+    let mining: MiningStats?
     let feeContext: FeeContext?
     let satsMode: Bool
     let feeTier: String
@@ -125,6 +126,7 @@ struct Values {
         self.price = store.price
         self.mempool = store.mempool
         self.difficulty = store.difficulty
+        self.mining = store.mining
         self.satsMode = satsMode
         self.feeTier = feeTier
         self.feeDisplay = feeDisplay
@@ -137,7 +139,11 @@ struct Values {
 
     var blockCaption: String? {
         guard let block else { return nil }
-        return Fmt.grouped(block.tx_count) + " tx \u{00B7} mined " + Fmt.ago(block.minedAt)
+        var pieces: [String] = []
+        if let pool = block.extras?.pool?.name { pieces.append(pool) }
+        pieces.append(Fmt.grouped(block.tx_count) + " tx")
+        pieces.append("mined " + Fmt.ago(block.minedAt))
+        return pieces.joined(separator: " \u{00B7} ")
     }
 
     // Fee
@@ -217,6 +223,23 @@ struct Values {
     // Difficulty
     var difficultyText: String {
         difficulty.map { Fmt.signedPercent($0.difficultyChange) } ?? Self.dash
+    }
+
+    /// Hashrate and the pending retarget in one line, for the advanced HUD. Both are
+    /// facts about the same thing: how much work the network is doing right now.
+    var networkCaption: String? {
+        var pieces: [String] = []
+        if let mining {
+            pieces.append(String(format: "%.0f EH/s", mining.exahashes))
+        }
+        if let difficulty {
+            let days = Fmt.daysFromBlocks(difficulty.remainingBlocks)
+            pieces.append(
+                "retarget " + Fmt.signedPercent(difficulty.difficultyChange)
+                + " in " + Fmt.grouped(difficulty.remainingBlocks) + " blk (~\(days)d)"
+            )
+        }
+        return pieces.isEmpty ? nil : pieces.joined(separator: " \u{00B7} ")
     }
 
     var difficultyCaption: String? {
