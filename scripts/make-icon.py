@@ -86,8 +86,10 @@ def rabbit_layer(size: int, rabbit, tile, face: bool = True) -> Image.Image:
         )
 
     head_radius = int(size * 0.215)
-    face = ImageDraw.Draw(layer)
-    face.ellipse(
+    # `pen`, not `face`: that name is the boolean parameter, and shadowing it made the
+    # optical-size flag silently do nothing.
+    pen = ImageDraw.Draw(layer)
+    pen.ellipse(
         [
             (size * 0.5 - head_radius, size * 0.56 - head_radius),
             (size * 0.5 + head_radius, size * 0.56 + head_radius),
@@ -103,7 +105,7 @@ def rabbit_layer(size: int, rabbit, tile, face: bool = True) -> Image.Image:
     # that still says "animal" at menu-bar size.
     eye_r = size * 0.030
     for offset in (-size * 0.072, size * 0.072):
-        face.ellipse(
+        pen.ellipse(
             [
                 (size * 0.5 + offset - eye_r, size * 0.545 - eye_r),
                 (size * 0.5 + offset + eye_r, size * 0.545 + eye_r),
@@ -111,7 +113,7 @@ def rabbit_layer(size: int, rabbit, tile, face: bool = True) -> Image.Image:
             fill=tile,
         )
     nose_w, nose_h = size * 0.034, size * 0.026
-    face.ellipse(
+    pen.ellipse(
         [
             (size * 0.5 - nose_w, size * 0.625 - nose_h),
             (size * 0.5 + nose_w, size * 0.625 + nose_h),
@@ -169,13 +171,13 @@ def png_bytes(image: Image.Image) -> bytes:
 
 
 def build(path: str, variant: str = DEFAULT_VARIANT) -> None:
-    # Optical sizing: facial features only where there are pixels to draw them with.
-    detailed = master(variant, face=True)
-    plain = master(variant, face=False)
+    # Silhouette only, at every size. Eyes and nose were tried and dropped: at 32 and 16
+    # they collapsed into a smudge, and above that a face on a menu-bar icon reads as a
+    # mascot rather than a status. One shape, one colour pair, no interior detail.
+    art = master(variant, face=False)
     body = b""
     for kind, size in CHUNKS.items():
-        base = detailed if size > 32 else plain
-        payload = png_bytes(base.resize((size, size), Image.LANCZOS))
+        payload = png_bytes(art.resize((size, size), Image.LANCZOS))
         body += kind.encode("ascii") + struct.pack(">I", len(payload) + 8) + payload
 
     with open(path, "wb") as handle:
