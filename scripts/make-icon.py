@@ -1,32 +1,41 @@
 #!/usr/bin/env python3
-"""Draw the MacBit app icon and pack it as a complete .icns.
+"""Draw the MacRabbit app icon and pack it as a complete .icns.
 
-The mark is a rabbit head - two tall ears and a round face - in white on a deep navy
-tile, with the eyes and nose cut out of the silhouette in the tile colour.
+The mark is a rabbit head - two tall ears and a round face with the eyes and nose cut
+out of it - on a rounded tile.
 
 Two constraints shape it:
 
 * OPSEC. The icon shows in the menu bar, in Login Items and on every notification
-  banner. No bitcoin sign, no bitcoin orange: a rabbit says nothing about what the
-  app watches.
+  banner. No bitcoin sign, no bitcoin-orange-and-white-B combination: a rabbit says
+  nothing about what the app watches.
 * It has to survive 16 px. A single silhouette with two hard cut-outs still reads at
-  32 px; thin strokes, gradients inside the glyph and two-tone letters do not.
+  32 px; thin strokes, gradients inside the glyph and lettering do not. The "bit" that
+  used to be etched into the face is gone for exactly that reason: it was a smudge
+  below 128 px and a stain on the face at 256.
 
-Usage: python3 scripts/make-icon.py [out.icns]
+Usage:
+    python3 scripts/make-icon.py [out.icns] [orange|black]
+    python3 scripts/make-icon.py --preview /tmp/preview.png
 """
 
 import io
 import struct
 import sys
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFilter
 
-TILE = (30, 34, 51, 255)          # deep navy - neutral, not crypto-coded
-RABBIT = (252, 253, 255, 255)
-FONT_PATH = "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
-GLOSS = 16
 MASTER = 512
 SUPERSAMPLE = 2
+GLOSS = 18
+
+# Two palettes, both without a letterform. "orange" is the loud one; "black" keeps the
+# tile quiet and lets the rabbit carry the colour.
+VARIANTS = {
+    "orange": {"tile": (226, 110, 26, 255), "rabbit": (255, 255, 255, 255)},
+    "black": {"tile": (13, 13, 16, 255), "rabbit": (238, 120, 30, 255)},
+}
+DEFAULT_VARIANT = "orange"
 
 # Both the 1x and 2x entries are needed: without the small ones macOS has nothing to
 # draw in a notification banner and falls back to a blank placeholder.
@@ -53,16 +62,20 @@ def rounded_mask(size: int) -> Image.Image:
     return mask
 
 
-def rabbit_layer(size: int, colour=TILE, label: str = "bit") -> Image.Image:
-    """Rabbit head as a flat silhouette."""
+def rabbit_layer(size: int, rabbit, tile, face: bool = True) -> Image.Image:
+    """Rabbit head as a flat silhouette, eyes and nose cut back to the tile colour.
+
+    `face=False` is the optical-size variant for 16 and 32 px, where three cut-outs
+    collapse into a smudge and take the silhouette down with them.
+    """
     layer = Image.new("RGBA", (size, size), (0, 0, 0, 0))
 
-    # Ears: two rounded lozenges, splayed outwards so the gap between them reads as
-    # a head notch rather than a single blob.
+    # Ears: two rounded lozenges, splayed outwards so the gap between them reads as a
+    # head notch rather than a single blob.
     ear_w, ear_h = int(size * 0.120), int(size * 0.54)
     for angle, offset in ((-18, -size * 0.140), (18, size * 0.140)):
         ear = Image.new("RGBA", (ear_w, ear_h), (0, 0, 0, 0))
-        ImageDraw.Draw(ear).ellipse([(0, 0), (ear_w - 1, ear_h - 1)], fill=RABBIT)
+        ImageDraw.Draw(ear).ellipse([(0, 0), (ear_w - 1, ear_h - 1)], fill=rabbit)
         ear = ear.rotate(angle, expand=True, resample=Image.BICUBIC)
         layer.alpha_composite(
             ear,
@@ -73,35 +86,48 @@ def rabbit_layer(size: int, colour=TILE, label: str = "bit") -> Image.Image:
         )
 
     head_radius = int(size * 0.215)
-    ImageDraw.Draw(layer).ellipse(
+    face = ImageDraw.Draw(layer)
+    face.ellipse(
         [
             (size * 0.5 - head_radius, size * 0.56 - head_radius),
             (size * 0.5 + head_radius, size * 0.56 + head_radius),
         ],
-        fill=RABBIT,
+        fill=rabbit,
     )
 
-    # "bit" cut out of the head. At 128 px and above it names the app; below that it
-    # closes up into part of the silhouette, which is the point - a mark that degrades
-    # into a clean shape rather than into mush.
-    if label:
-        draw = ImageDraw.Draw(layer)
-        font = ImageFont.truetype(FONT_PATH, int(size * 0.115))
-        box = font.getbbox(label)
-        draw.text(
-            (size * 0.5 - (box[2] - box[0]) / 2 - box[0], size * 0.60 - (box[3] - box[1]) / 2 - box[1]),
-            label,
-            font=font,
-            fill=colour,
+    if not face:
+        return layer
+
+    # Eyes and nose in the tile colour, not a lighter tint: at 32 px a low-contrast cut
+    # disappears and the face reads as a blob. Two dots plus a small snout is the least
+    # that still says "animal" at menu-bar size.
+    eye_r = size * 0.030
+    for offset in (-size * 0.072, size * 0.072):
+        face.ellipse(
+            [
+                (size * 0.5 + offset - eye_r, size * 0.545 - eye_r),
+                (size * 0.5 + offset + eye_r, size * 0.545 + eye_r),
+            ],
+            fill=tile,
         )
+    nose_w, nose_h = size * 0.034, size * 0.026
+    face.ellipse(
+        [
+            (size * 0.5 - nose_w, size * 0.625 - nose_h),
+            (size * 0.5 + nose_w, size * 0.625 + nose_h),
+        ],
+        fill=tile,
+    )
     return layer
 
 
-def master(label: str = "bit") -> Image.Image:
+def master(variant: str = DEFAULT_VARIANT, face: bool = True) -> Image.Image:
+    colours = VARIANTS[variant]
+    tile, rabbit = colours["tile"], colours["rabbit"]
+
     size = MASTER * SUPERSAMPLE
     mask = rounded_mask(size)
-
-    icon = Image.new("RGBA", (size, size), TILE)
+    icon = Image.new("RGBA", (size, size), tile)
 
     gloss = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     ImageDraw.Draw(gloss).ellipse(
@@ -114,7 +140,12 @@ def master(label: str = "bit") -> Image.Image:
     )
 
     icon = Image.alpha_composite(
-        icon, Image.composite(rabbit_layer(size, label=label), Image.new("RGBA", (size, size), (0, 0, 0, 0)), mask)
+        icon,
+        Image.composite(
+            rabbit_layer(size, rabbit, tile, face=face),
+            Image.new("RGBA", (size, size), (0, 0, 0, 0)),
+            mask,
+        ),
     )
 
     rim = Image.new("RGBA", (size, size), (0, 0, 0, 0))
@@ -137,24 +168,51 @@ def png_bytes(image: Image.Image) -> bytes:
     return buffer.getvalue()
 
 
-def build(path: str) -> None:
-    # Optical sizing: the wordmark only exists where it can be read. Below 256 px it
-    # collapses into a dark smudge on the face, so those chunks get the plain
-    # silhouette instead.
-    detailed = master("bit")
-    plain = master("")
-
+def build(path: str, variant: str = DEFAULT_VARIANT) -> None:
+    # Optical sizing: facial features only where there are pixels to draw them with.
+    detailed = master(variant, face=True)
+    plain = master(variant, face=False)
     body = b""
     for kind, size in CHUNKS.items():
-        base = detailed if size >= 256 else plain
+        base = detailed if size > 32 else plain
         payload = png_bytes(base.resize((size, size), Image.LANCZOS))
         body += kind.encode("ascii") + struct.pack(">I", len(payload) + 8) + payload
 
     with open(path, "wb") as handle:
         handle.write(b"icns" + struct.pack(">I", len(body) + 8) + body)
 
-    print("wrote", path, len(body) + 8, "bytes", len(CHUNKS), "sizes")
+    print("wrote", path, len(body) + 8, "bytes", len(CHUNKS), "sizes", variant)
+
+
+def preview(path: str) -> None:
+    """Both palettes at five sizes on one sheet, for choosing without a Mac."""
+    sizes = [256, 128, 64, 32, 16]
+    pad, gap, label_h = 20, 18, 26
+    width = pad * 2 + sum(sizes) + gap * (len(sizes) - 1)
+    row_h = 256 + label_h
+    height = pad * 2 + row_h * len(VARIANTS)
+    sheet = Image.new("RGBA", (width, height), (246, 246, 248, 255))
+    draw = ImageDraw.Draw(sheet)
+    y = pad
+    for variant in VARIANTS:
+        art = master(variant)
+        x = pad
+        for size in sizes:
+            sheet.alpha_composite(
+                art.resize((size, size), Image.LANCZOS), (x, y + (256 - size) // 2)
+            )
+            x += size + gap
+        draw.text((pad, y + 256 + 4), variant, fill=(90, 90, 95, 255))
+        y += row_h
+    sheet.save(path)
+    print("wrote", path, sheet.size)
 
 
 if __name__ == "__main__":
-    build(sys.argv[1] if len(sys.argv) > 1 else "Support/AppIcon.icns")
+    args = [a for a in sys.argv[1:]]
+    if args and args[0] == "--preview":
+        preview(args[1] if len(args) > 1 else "/tmp/icon-preview.png")
+    else:
+        out = args[0] if args else "Support/AppIcon.icns"
+        variant = args[1] if len(args) > 1 else DEFAULT_VARIANT
+        build(out, variant)
