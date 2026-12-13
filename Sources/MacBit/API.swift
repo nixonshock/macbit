@@ -65,6 +65,13 @@ enum API {
         try await decode("https://mempool.space/api/mempool", as: MempoolStats.self)
     }
 
+    /// alternative.me, public and keyless. The index is published daily, so a
+    /// fifteen day window changes once a day and an hourly fetch is plenty.
+    static func fearGreed(days: Int = 15) async throws -> [FngPoint] {
+        let url = "https://api.alternative.me/fng/?limit=\(days)&format=json"
+        return try await decode(url, as: FngResponse.self).points
+    }
+
     static func miningStats() async throws -> MiningStats {
         try await decode("https://mempool.space/api/v1/mining/hashrate/3d", as: MiningStats.self)
     }

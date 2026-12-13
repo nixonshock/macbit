@@ -84,6 +84,52 @@ struct DifficultyAdjustment: Decodable {
     let estimatedRetargetDate: Double
 }
 
+/// One day of alternative.me's Fear & Greed index. Values arrive as strings, which
+/// is the API's habit rather than a choice of ours.
+struct FngPoint: Identifiable, Equatable {
+    let value: Int
+    let label: String
+    let date: Date
+
+    var id: Double { date.timeIntervalSince1970 }
+
+    /// The five bands the index publishes, as a colour. Red through green is the
+    /// scale's own convention, so it is kept even though the app is otherwise
+    /// colour-sparing: this is the one number where the colour is the answer.
+    var color: Color {
+        switch value {
+        case ..<25: return Color(red: 0.85, green: 0.26, blue: 0.24)
+        case ..<45: return Color(red: 0.93, green: 0.51, blue: 0.20)
+        case ..<55: return Color(red: 0.85, green: 0.75, blue: 0.25)
+        case ..<75: return Color(red: 0.42, green: 0.75, blue: 0.35)
+        default: return Color(red: 0.20, green: 0.68, blue: 0.40)
+        }
+    }
+}
+
+struct FngResponse: Decodable {
+    struct Entry: Decodable {
+        let value: String
+        let value_classification: String
+        let timestamp: String
+    }
+
+    let data: [Entry]
+
+    /// Newest last, which is the order a chart is drawn in.
+    var points: [FngPoint] {
+        data.compactMap { entry in
+            guard let value = Int(entry.value), let stamp = Double(entry.timestamp) else { return nil }
+            return FngPoint(
+                value: value,
+                label: entry.value_classification,
+                date: Date(timeIntervalSince1970: stamp)
+            )
+        }
+        .sorted { $0.date < $1.date }
+    }
+}
+
 /// The miner that found a block, when mempool.space knows it.
 struct BlockPool: Decodable {
     let name: String

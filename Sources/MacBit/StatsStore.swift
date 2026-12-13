@@ -49,6 +49,7 @@ final class StatsStore: ObservableObject {
     @Published private(set) var mempool: MempoolStats?
     @Published private(set) var difficulty: DifficultyAdjustment?
     @Published private(set) var mining: MiningStats?
+    @Published private(set) var fearGreed: [FngPoint] = []
     @Published private(set) var price: PriceSnapshot?
     @Published private(set) var lastUpdated: Date?
     @Published private(set) var lastError: String?
@@ -72,6 +73,7 @@ final class StatsStore: ObservableObject {
     private var lastHeight: Int?
     private var lastDifficulty: Double?
     private var lastHashrateFetch: Date?
+    private var lastFngFetch: Date?
     private let priceHistory = PriceHistory()
     private let feeHistory = FeeHistory()
     private let blockStore = BlockMarkers()
@@ -199,8 +201,21 @@ final class StatsStore: ObservableObject {
 
     func tick() {
         refreshHashrateIfNeeded()
+        refreshFearGreedIfNeeded()
         if let last = lastAttempt, Date().timeIntervalSince(last) < refreshInterval { return }
         refresh(scope: .needed)
+    }
+
+    /// Daily index, hourly fetch: the number cannot move more often than the source
+    /// publishes it, and the fourteen day history is the part worth drawing.
+    func refreshFearGreedIfNeeded(force: Bool = false) {
+        if !force, let last = lastFngFetch, Date().timeIntervalSince(last) < 3600 { return }
+        lastFngFetch = Date()
+        Task { [weak self] in
+            let points = (try? await API.fearGreed()) ?? []
+            guard !points.isEmpty else { return }
+            await MainActor.run { self?.fearGreed = points }
+        }
     }
 
     /// Hashrate and network difficulty move per retarget, not per second, and the

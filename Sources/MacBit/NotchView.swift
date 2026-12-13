@@ -147,6 +147,10 @@ struct NotchStats: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
+                if !store.fearGreed.isEmpty {
+                    FearGreedView(points: store.fearGreed)
+                }
+
                 priceChart
 
                 feeChart
