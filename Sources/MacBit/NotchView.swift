@@ -131,6 +131,10 @@ struct NotchStats: View {
                 mini("Difficulty", difficultyValue)
             }
 
+            if !store.fearGreed.isEmpty {
+                FearGreedView(points: store.fearGreed)
+            }
+
             if hudAdvanced {
                 if let estimate = values.halvingEstimate {
                     Text(estimate)
@@ -145,10 +149,6 @@ struct NotchStats: View {
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
                         .frame(maxWidth: .infinity, alignment: .leading)
-                }
-
-                if !store.fearGreed.isEmpty {
-                    FearGreedView(points: store.fearGreed)
                 }
 
                 priceChart
