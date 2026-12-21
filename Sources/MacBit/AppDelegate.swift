@@ -17,6 +17,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var lastTitle = ""
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Before anything reads a preference: first launch under the new bundle id.
+        Prefs.migrateFromLegacyBundle()
         Prefs.registerDefaults()
         NSApp.setActivationPolicy(.accessory)
 

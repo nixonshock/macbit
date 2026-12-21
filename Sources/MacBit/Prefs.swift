@@ -57,6 +57,24 @@ enum Prefs {
     /// The HUD has two densities rather than two surfaces: numbers only, or numbers
     /// plus charts, news and the headline list.
     static let hudAdvanced = "hudAdvanced"
+
+    /// The bundle identifier changed away from com.nixonshock.MacBit so macOS would
+    /// stop serving the old cached notification icon for this app. Preferences are
+    /// copied across once, on first launch under the new identity.
+    static let legacyBundle = "com.nixonshock.MacBit"
+    static let migratedLegacy = "migratedLegacyDefaults"
+
+    static func migrateFromLegacyBundle() {
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: migratedLegacy) else { return }
+        guard let old = UserDefaults(suiteName: legacyBundle) else { return }
+        for (key, value) in old.persistentDomain(forName: legacyBundle) ?? [:] {
+            if defaults.object(forKey: key) == nil {
+                defaults.set(value, forKey: key)
+            }
+        }
+        defaults.set(true, forKey: migratedLegacy)
+    }
     /// Hovering the notch is opt-in. A panel that appears whenever the pointer crosses
     /// the top of the screen is a panel that interrupts.
     static let notchHoverOpen = "notchHoverOpen"
